@@ -314,17 +314,24 @@ async function toggleFavorite(id){
  else{const favourites=remoteFavourites();if(favourites.has(id))favourites.delete(id);else favourites.add(id);saveRemoteFavourites(favourites);}
  await refresh();
 }
+async function removeLocalOnlyTrackFromPlaylists(trackId){
+ for(const playlist of playlistRecords){
+  const next=(playlist.trackIds||[]).filter(key=>key!==trackId);
+  if(next.length!==(playlist.trackIds||[]).length){playlist.trackIds=next;playlist.updatedAt=Date.now();await dbRequest("readwrite",store=>store.put(playlist),PLAYLIST_STORE);}
+ }
+}
 async function removeTrack(id){
  const local=library.find(x=>x.id===id);
  if(local){
   const message=local.cloudId?"Remove the downloaded/local copy from this device? The shared PC copy will remain.":"Remove this track from this device?";
   if(!confirm(message))return;
-  if(currentId===id){audio.pause();audio.removeAttribute("src");currentId=null;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}
+  if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}currentId=null;el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}
+  if(!local.cloudId)await removeLocalOnlyTrackFromPlaylists(local.id);
   await dbRequest("readwrite",s=>s.delete(id));await refresh();return;
  }
  const remote=remoteTracks.find(x=>x.id===id);
  if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the shared PC library for all devices?')){
-  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);render();say("Track deleted from the shared PC library.");}
+  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();currentId=null;el("toggle").textContent="▶";el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";}await syncPlaylists();render();say("Track deleted from the shared PC library.");}
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
@@ -332,7 +339,7 @@ async function playTrack(id){
  const local=library.find(x=>x.id===id);
  if(local){
   if(currentURL)URL.revokeObjectURL(currentURL);
-  currentURL=URL.createObjectURL(local.blob);currentId=id;audio.src=currentURL;
+  audio.pause();currentURL=URL.createObjectURL(local.blob);currentId=id;audio.src=currentURL;el("progress").value=0;
   audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(()=>say("Tap play again to start this track."));
   el("nowTitle").textContent=local.name;el("nowArtist").textContent=local.artist||"Local audio";return;
  }
@@ -343,7 +350,7 @@ async function playTrack(id){
   const base=syncBase();
   if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
   currentId=id;
-  audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);
+  audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this PC track."));
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from PC";
  }catch(error){say("Cannot reach the PC library: "+error.message);}
@@ -430,7 +437,7 @@ async function syncPlaylists(){
   const localOnly=local?(local.trackIds||[]).filter(id=>{
    const track=library.find(item=>item.id===id||item.cloudId===id);
    const canonical=track&&track.cloudId?track.cloudId:id;
-   return !remoteSet.has(canonical);
+   return Boolean(track)&&!remoteSet.has(canonical);
   }):[];
   const merged={
    id:remote.id,
