@@ -51,10 +51,10 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
  <details class="sync-panel" id="syncPanel">
   <summary>↔ PC Sync · Share your music between devices</summary>
   <div class="sync-fields">
-   <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-pc.tailnet.ts.net/vybe-api" autocomplete="url">
+   <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com/vybe-api" autocomplete="url">
    <input id="syncKey" type="password" placeholder="Private pairing key" autocomplete="off">
    <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button></div>
-   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start the VYBE server on your PC, then connect both devices to the same private Tailscale network.</p>
+   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start the VYBE server and Cloudflare Tunnel on your PC, then connect both devices using the HTTPS URL and private pairing key.</p>
   </div>
  </details>
  <section class="hero"><div><div class="eyebrow">WELCOME TO YOUR SOUND</div><h1>Music without limits.</h1><p>Your library. Your playlists. Your VYBE.</p><button class="import" id="heroImport">Import your music</button></div><div class="hero-mark">♫</div></section>
@@ -185,7 +185,7 @@ function moveTrack(step){if(!library.length)return;let i=library.findIndex(t=>t.
 function syncBase(){
  const value=el("syncUrl").value.trim().replace(/\/+$/,"");
  if(!value)throw new Error("Enter your private PC Sync URL.");
- if(!/^https:\/\//i.test(value))throw new Error("Use the HTTPS address Tailscale shows for your PC, ending in /vybe-api.");
+ if(!/^https:\/\//i.test(value))throw new Error("Use the HTTPS trycloudflare.com address shown in your Cloudflare Tunnel window, ending in /vybe-api.");
  return value;
 }
 function hasSyncConfig(){return Boolean(el("syncUrl").value.trim()&&el("syncKey").value.trim());}
