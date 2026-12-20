@@ -1,54 +1,45 @@
 # VYBE — Your Music Space
 
-VYBE is a personal music player PWA. GitHub Pages hosts the interface. A private music server runs on your Windows PC and stores one shared library on that PC.
+VYBE is a personal music player PWA hosted on GitHub Pages. Its shared music library is hosted by your own ULTRON PC server through the VYBE module.
 
-## Share one library between Windows and iPhone
+## One shared library across your PC and iPhone
 
-This setup reuses the same private Tailscale network as ULTRON. The PC is the music-library host; the phone connects to the PC securely over Tailscale HTTPS. Music files are not uploaded to GitHub.
+VYBE uses the Cloudflare Tunnel that ULTRON already runs. There is no separate VYBE server and no Tailscale requirement.
 
-### 1. Prepare the PC server (one time)
+### What gets shared
 
-1. Download this repository as a ZIP from GitHub and extract it.
-2. Copy these files into your existing local VYBE project folder (for example `C:\Users\tenzi\Downloads\VYBE`):
-   - `server.py`
-   - `requirements.txt`
-   - `setup_vybe_sync.bat`
-   - `start_vybe_sync.bat`
-3. Double-click `setup_vybe_sync.bat` once. It creates a private Python environment and installs the server dependencies.
-4. Double-click `start_vybe_sync.bat` whenever you want the shared VYBE library available.
-5. The first run creates `data\pairing-key.txt`. Open that file in Notepad on the PC. Keep the key private.
+- Import audio in VYBE on either device while connected.
+- The imported file is copied to your ULTRON PC's private VYBE library.
+- Both devices see the same shared track list and refresh it while VYBE is open.
+- Stream PC-hosted tracks from either device.
+- Tap the download arrow beside a PC-hosted track to save a local offline copy on that device.
 
-### 2. Connect VYBE through your existing Tailscale network
+### Set up ULTRON once
 
-1. Make sure Tailscale is connected on the PC and iPhone using the same private tailnet as ULTRON.
-2. Keep the VYBE server window open on the PC.
-3. In a separate PowerShell window on the PC, run:
+The VYBE backend module is in the ULTRON repository's `feat/vybe-private-music-sync` branch. It adds `ultron/modules/vybe.py` and registers that router in `ultron/main.py`.
 
+1. Review the VYBE module changes in the ULTRON pull request before merging them into your PR #8 working branch. Keep a backup of your current `ultron/main.py` first.
+2. Start ULTRON on your PC as usual. The console prints a **VYBE pairing key**. It is also stored locally in `data/vybe/pairing-key.txt`.
+3. Start the same Cloudflare Tunnel command ULTRON already uses:
    ```powershell
-   tailscale serve --bg --set-path=/vybe-api 8765
+   cloudflared tunnel --url http://localhost:8000
    ```
+4. Copy the HTTPS `trycloudflare.com` URL shown in the ULTRON terminal. Do not append an API path.
+5. Open VYBE on your PC and iPhone. Expand **PC Sync** in VYBE and enter that same Cloudflare URL and the pairing key from the ULTRON console.
 
-4. Tailscale prints the private HTTPS address for the PC. In VYBE, the PC Sync URL is that address followed by `/vybe-api`, such as:
+### How it behaves
 
-   ```
-   https://your-pc.your-tailnet.ts.net/vybe-api
-   ```
+- Audio imported on either device while connected is copied to the shared PC library.
+- VYBE refreshes the shared list while the page is open.
+- Tracks in the shared PC library can be streamed on either device.
+- Use the download arrow beside a shared track to save it to a device for offline playback.
+- The PC must be awake, running ULTRON, and connected to the internet for new syncs and streaming. Already downloaded tracks can play offline.
+- When the Quick Tunnel is restarted, its URL changes. Update the URL in VYBE on both devices.
 
-5. Open VYBE on the PC and iPhone. Expand **PC Sync**, enter the same URL and the private pairing key, and press **Connect & Sync** on both devices.
+## Privacy and limitations
 
-### 3. How sharing works
-
-- Audio imported on either connected device is copied to the PC's shared library.
-- Both devices see the shared PC catalogue. VYBE refreshes it periodically while open.
-- PC-hosted audio streams to the other device while the PC is awake and connected.
-- Use the download arrow on a PC-only track to save it to a device for offline playback.
-- Removing a downloaded copy only removes that device's copy. Deleting a PC-only track from the shared library removes it for everyone.
-- The PC must be on, awake, connected to Tailscale, and running the VYBE server for new syncs and streaming. Already downloaded tracks can play offline.
-
-## Privacy and backups
-
-- Music files, SQLite database, and pairing key stay in the local `data\` folder on the PC.
-- `data/` is excluded by `.gitignore`; never upload it to GitHub.
-- The Tailscale Serve URL is private to devices in your tailnet. Do not use Tailscale Funnel or expose port 8765 publicly.
-- Treat the pairing key like a password. Do not paste it into public chats or screenshots.
-- Back up the PC's `data/` folder to preserve your shared collection.
+- Music files, database, and pairing key stay in ULTRON's local `data/vybe/` folder. ULTRON's `.gitignore` excludes `data/`; do not commit or share that folder.
+- The pairing key protects track listing, uploading, and deletion. Keep it private.
+- A Cloudflare Quick Tunnel URL is publicly reachable by anyone who knows it. Do not post the URL or pairing key publicly.
+- Quick Tunnels are temporary development tunnels and have no uptime guarantee.
+- Import audio files you own or have permission to use. VYBE does not download songs from streaming services or provide an unlicensed music catalogue.
