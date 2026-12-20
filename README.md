@@ -25,7 +25,7 @@ The VYBE backend module is in the ULTRON repository's `feat/vybe-private-music-s
    cloudflared tunnel --url http://localhost:8000
    ```
 4. Copy the HTTPS `trycloudflare.com` URL shown in the ULTRON terminal. Do not append an API path.
-5. Open VYBE on your PC and iPhone. Expand **PC Sync** in VYBE and enter that same Cloudflare URL and the pairing key from the ULTRON console.
+5. Open VYBE on your PC and iPhone. Expand **ULTRON Sync** in VYBE and enter that same Cloudflare URL and the pairing key from the ULTRON console.
 
 ### How it behaves
 
@@ -33,6 +33,7 @@ The VYBE backend module is in the ULTRON repository's `feat/vybe-private-music-s
 - VYBE refreshes the shared list while the page is open.
 - Tracks in the shared PC library can be streamed on either device.
 - Use the download arrow beside a shared track to save it to a device for offline playback.
+- Previous/next controls navigate the combined local and shared library.
 - The PC must be awake, running ULTRON, and connected to the internet for new syncs and streaming. Already downloaded tracks can play offline.
 - When the Quick Tunnel is restarted, its URL changes. Update the URL in VYBE on both devices.
 
