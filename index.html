@@ -254,6 +254,7 @@ async function createPlaylist(name){
  const playlist={id:newPlaylistId(),name:clean,trackIds:[],createdAt:now,updatedAt:now,deletedAt:null};
  await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
  await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Playlist created locally. Sync pending: "+error.message);}}
 }
 function openPlaylist(id){currentPlaylistId=id;view="PlaylistDetail";syncActiveNav();render();}
 function syncActiveNav(){
