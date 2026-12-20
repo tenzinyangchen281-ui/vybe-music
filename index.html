@@ -49,7 +49,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 <main class="main">
  <div class="top"><input class="search" id="search" type="search" placeholder="⌕  Search your songs..."><span class="tagline">YOUR PERSONAL MUSIC SPACE</span></div>
  <details class="sync-panel" id="syncPanel">
-  <summary>↔ PC Sync · Share your music between devices</summary>
+  <summary>↔ ULTRON Sync · Share your music between devices</summary>
   <div class="sync-fields">
    <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url">
    <input id="syncKey" type="password" placeholder="Private pairing key" autocomplete="off">
@@ -181,7 +181,7 @@ async function downloadRemote(id){
   await dbRequest("readwrite",s=>s.put(local));await refresh();say(remote.name+" is saved on this device for offline playback.");
  }catch(error){say("Offline download failed: "+error.message);}
 }
-function moveTrack(step){if(!library.length)return;let i=library.findIndex(t=>t.id===currentId);i=(i+step+library.length)%library.length;playTrack(library[i].id);}
+function moveTrack(step){const tracks=allTracks();if(!tracks.length)return;let i=tracks.findIndex(t=>t.id===currentId);i=(i+step+tracks.length)%tracks.length;playTrack(tracks[i].id);}
 function syncBase(){
  const value=el("syncUrl").value.trim().replace(/\/+$/,"");
  if(!value)throw new Error("Enter the HTTPS Cloudflare address used by ULTRON.");
