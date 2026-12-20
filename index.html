@@ -28,6 +28,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 .sync-actions button{border:0;border-radius:22px;padding:10px 15px;font-weight:700}
 .sync-connect{background:var(--purple);color:#160d22}
 .sync-secondary{background:#30283b;color:#eee}
+.sync-actions button:disabled{opacity:.5;cursor:not-allowed}
 .sync-status{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px;line-height:1.5}
 .operation-progress{display:grid;gap:7px;margin:0 0 18px;padding:11px 13px;background:rgba(20,18,27,.88);border:1px solid #393140;border-radius:12px}
 .operation-progress[hidden]{display:none}
@@ -78,7 +79,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
   <div class="sync-fields">
    <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url">
    <input id="syncKey" type="password" placeholder="Private pairing key" autocomplete="off">
-   <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button></div>
+   <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button><button class="sync-secondary" id="downloadAll" type="button" disabled>Download all for offline (0)</button></div>
    <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start ULTRON with the VYBE module and its existing Cloudflare Tunnel, then enter the same HTTPS URL and private pairing key on both devices.</p>
   </div>
  </details>
@@ -402,26 +403,64 @@ function downloadAudioRequest(url,onProgress){
   request.send();
  });
 }
-async function downloadRemote(id){
- const remote=remoteTracks.find(x=>x.id===id);if(!remote)return;
+async function downloadRemote(id,batch=null){
+ const remote=remoteTracks.find(x=>x.id===id);if(!remote)return false;
+ const updateProgress=(percent,label)=>{
+  const overall=batch?((batch.index+Math.max(0,Math.min(100,percent))/100)/batch.total)*100:percent;
+  const prefix=batch?"Downloading "+(batch.index+1)+" of "+batch.total+" · ":"";
+  setOperationProgress(prefix+label,overall);
+  say(prefix+label+(percent<100?" · "+Math.round(percent)+"%":""));
+ };
  try{
-  say("Preparing offline download: "+remote.name);
-  setOperationProgress("Preparing download · "+remote.name,0);
+  updateProgress(0,"Preparing "+remote.name);
   const token=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
   const url=syncBase()+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
   const blob=await downloadAudioRequest(url,(loaded,total)=>{
    const percent=total>0?(loaded/total)*100:0;
-   const label="Downloading · "+remote.name;
-   setOperationProgress(label,percent);
-   say(label+(total>0?" · "+Math.round(percent)+"%":""));
+   updateProgress(percent,remote.name);
   });
   const ext=({ "audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac","audio/wav":".wav","audio/ogg":".ogg","audio/flac":".flac"})[blob.type]||".mp3";
   const local={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),cloudId:id,name:remote.name,filename:remote.name+ext,artist:remote.artist||"Local audio",blob,favorite:false,addedAt:Date.now()};
-  setOperationProgress("Saving offline copy · "+remote.name,98);
+  updateProgress(99,"Saving "+remote.name);
   await dbRequest("readwrite",s=>s.put(local));await refresh();
-  setOperationProgress("Downloaded for offline playback · "+remote.name,100);
-  say(remote.name+" is saved on this device for offline playback.");
- }catch(error){say("Offline download failed: "+error.message);setOperationProgress("Download failed: "+error.message,0);}
+  updateProgress(100,"Saved offline · "+remote.name);
+  return true;
+ }catch(error){
+  say("Offline download failed: "+remote.name+" · "+error.message);
+  setOperationProgress("Download failed · "+remote.name+": "+error.message,0);
+  return false;
+ }
+}
+let downloadAllInProgress=false;
+async function downloadAllRemote(){
+ if(downloadAllInProgress)return;
+ if(!hasSyncConfig()){say("Connect to your PC before downloading shared tracks.");return;}
+ const alreadySaved=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
+ const pending=remoteTracks.filter(track=>!alreadySaved.has(track.id));
+ if(!pending.length){
+  say("All shared PC tracks are already saved on this device.");
+  setOperationProgress("All shared tracks are already available offline.",100);
+  return;
+ }
+ if(!confirm("Download "+pending.length+" shared track(s) to this device for offline playback? This may use significant storage."))return;
+ downloadAllInProgress=true;
+ el("downloadAll").disabled=true;
+ let saved=0,failed=0;
+ try{
+  for(let index=0;index<pending.length;index++){
+   const ok=await downloadRemote(pending[index].id,{index,total:pending.length});
+   if(ok)saved++;else failed++;
+   el("downloadAll").textContent="Downloading "+(index+1)+"/"+pending.length+"…";
+  }
+  await refresh();
+  const summary="Offline download complete · "+saved+" saved · "+failed+" failed.";
+  say(summary);
+  setOperationProgress(summary,100);
+ }finally{
+  downloadAllInProgress=false;
+  el("downloadAll").disabled=remoteTracks.length===0;
+  el("downloadAll").textContent="Download all for offline ("+remoteTracks.length+")";
+ }
 }
 function moveTrack(step){
  const available=allTracks();
@@ -522,6 +561,13 @@ async function uploadTracksWithProgress(tracks,context="Sync"){
 async function fetchRemoteTracks(){
  const result=await apiRequest("/api/vybe/tracks");
  remoteTracks=Array.isArray(result.tracks)?result.tracks:[];
+ const downloadButton=el("downloadAll");
+ if(downloadButton){
+  const alreadySaved=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
+  const pending=remoteTracks.filter(track=>!alreadySaved.has(track.id)).length;
+  downloadButton.disabled=pending===0||downloadAllInProgress;
+  downloadButton.textContent="Download all for offline ("+pending+")";
+ }
  render();
 }
 
@@ -620,6 +666,7 @@ async function restoreSync(){
 }
 el("connectSync").addEventListener("click",connectSync);
 el("syncNow").addEventListener("click",async()=>{try{await syncAll();}catch(error){say(error.message);el("syncStatus").textContent=error.message;}});
+el("downloadAll").addEventListener("click",downloadAllRemote);
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
 el("fileInput").addEventListener("change",async e=>{try{await importFiles(Array.from(e.target.files||[]));}catch(err){console.error(err);say("Could not save audio. Check available device storage.");}e.target.value="";});
 el("search").addEventListener("input",()=>{if(view!=="Search")setView("Search");else render();});
