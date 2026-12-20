@@ -400,6 +400,8 @@ async function uploadLocalTrack(track){
  const result=await apiRequest("/api/vybe/tracks",{method:"POST",body:data});
  track.cloudId=result.track.id;
  await dbRequest("readwrite",s=>s.put(track));
+ const current=library.find(item=>item.id===track.id);
+ if(current)current.cloudId=track.cloudId;
 }
 async function fetchRemoteTracks(){
  const result=await apiRequest("/api/vybe/tracks");
