@@ -31,6 +31,25 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 .sync-status{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px;line-height:1.5}
 .track .download{color:#d8b8ff}
 @media(max-width:720px){.sync-fields{grid-template-columns:1fr}.sync-actions{grid-column:1}.sync-status{grid-column:1}.app{padding-bottom:150px}.sidebar{width:68px;padding:17px 7px}.logo{font-size:14px;letter-spacing:1px;margin:8px 2px 32px}.section{font-size:8px;letter-spacing:0;margin:20px 2px 8px}.nav{font-size:0;text-align:center;padding:14px 4px}.nav .ico{font-size:18px}.sidebar .import{font-size:0;padding:12px;width:100%}.sidebar .import:after{content:"＋";font-size:19px}.main{padding:18px 13px}.top{margin-bottom:18px}.tagline{display:none}.search{width:100%}.hero{padding:22px;min-height:170px}.hero h1{font-size:29px}.hero-mark{font-size:62px;margin-right:0}.player{min-height:135px;flex-wrap:wrap;gap:6px 12px;padding:10px 13px 18px}.now{width:calc(100% - 8px)}.controls{order:3;flex:1;justify-content:flex-start}.progress-wrap{order:2;width:calc(100% - 8px)}.volume{display:none}.track{gap:9px;padding:10px 7px}.track button{padding:6px}}
+
+.create-playlist{display:flex;gap:10px;margin:12px 0 18px;max-width:560px}
+.create-playlist input{flex:1;min-width:0;background:#15131b;border:1px solid #38313f;border-radius:10px;padding:12px 14px;color:#fff;outline:none}
+.create-playlist input:focus{border-color:var(--purple)}
+.playlist-create,.playlist-open,.playlist-delete,.back-playlists{border:0;border-radius:24px;padding:11px 16px;font-weight:700}
+.playlist-create,.playlist-open{background:var(--purple);color:#160d22}
+.playlist-delete{background:#30283b;color:#e8dff1}
+.playlist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.playlist-card{display:grid;grid-template-columns:1fr auto;gap:9px 12px;align-items:center;background:linear-gradient(145deg,#211a2d,#14121b);border:1px solid #3b3049;border-radius:16px;padding:16px}
+.playlist-icon{grid-column:1/-1;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#39284c;color:#e1caff;font-size:23px}
+.playlist-card strong{min-width:0;overflow-wrap:anywhere}
+.playlist-card small{grid-column:1/-1;color:var(--muted)}
+.playlist-card .playlist-open{grid-column:1}
+.playlist-card .playlist-delete{grid-column:2;grid-row:4}
+.playlist-picker{max-width:125px;background:#1a1522;color:#dec8f6;border:1px solid #423650;border-radius:8px;padding:7px 5px;font-size:11px}
+.track .remove-playlist-track,.track .add-playlist{font-size:12px;border:1px solid #49385a;border-radius:8px;padding:7px 9px}
+.back-playlists{margin:0 0 10px;background:#30283b;color:#eee}
+@media(max-width:720px){.create-playlist{flex-direction:column}.playlist-grid{grid-template-columns:1fr}.playlist-picker{max-width:105px}.track .remove-playlist-track{font-size:10px;padding:6px}}
+
 </style>
 </head>
 <body>
@@ -73,44 +92,205 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 <audio id="audio" preload="metadata"></audio>
 <script>
 "use strict";
-const DB_NAME="VYBE_MUSIC_DB", STORE="tracks", DB_VERSION=1;
-let db, library=[], remoteTracks=[], currentId=null, currentURL=null, view="Home";
+const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
+let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null;
 const REMOTE_FAV_KEY="vybe-remote-favourites";
 function remoteFavourites(){try{return new Set(JSON.parse(localStorage.getItem(REMOTE_FAV_KEY)||"[]"));}catch{return new Set();}}
 function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stringify([...set]));}
 const audio=document.getElementById("audio");
 const el=id=>document.getElementById(id);
 function say(message){el("status").textContent=message;}
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-function dbRequest(mode,fn){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode);const req=fn(tx.objectStore(STORE));req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error||new Error("Database transaction failed"));});}
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME,DB_VERSION);
+  req.onupgradeneeded=()=>{
+   const d=req.result;
+   if(!d.objectStoreNames.contains(TRACK_STORE))d.createObjectStore(TRACK_STORE,{keyPath:"id"});
+   if(!d.objectStoreNames.contains(PLAYLIST_STORE))d.createObjectStore(PLAYLIST_STORE,{keyPath:"id"});
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+  req.onblocked=()=>reject(new Error("Close other VYBE tabs to finish the library update."));
+ });
+}
+function dbRequest(mode,fn,storeName=TRACK_STORE){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(storeName,mode);
+  const req=fn(tx.objectStore(storeName));
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+  tx.onabort=()=>reject(tx.error||new Error("Database transaction failed"));
+ });
+}
 function titleFromFile(name){return name.replace(/\.[^/.]+$/,"").replace(/[_-]+/g," ");}
-async function refresh(){library=await dbRequest("readonly",s=>s.getAll());render();}
-function button(label,cls,action){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls||"";b.addEventListener("click",action);return b;}
+async function refresh(){
+ const results=await Promise.all([
+  dbRequest("readonly",s=>s.getAll(),TRACK_STORE),
+  dbRequest("readonly",s=>s.getAll(),PLAYLIST_STORE)
+ ]);
+ library=results[0]||[];
+ playlistRecords=results[1]||[];
+ playlists=playlistRecords.filter(p=>!p.deletedAt);
+ render();
+}
+function button(label,cls,action){
+ const b=document.createElement("button");
+ b.type="button";b.textContent=label;b.className=cls||"";
+ b.addEventListener("click",action);
+ return b;
+}
 function allTracks(){
  const linked=new Set(library.map(t=>t.cloudId).filter(Boolean));
  return [...library,...remoteTracks.filter(t=>!linked.has(t.id)).map(t=>({...t,cloudId:t.id,remoteOnly:true,favorite:remoteFavourites().has(t.id)}))];
 }
+function playlistTracks(playlist){
+ const ids=new Set(playlist.trackIds||[]);
+ return allTracks().filter(track=>ids.has(track.id)||(track.cloudId&&ids.has(track.cloudId)));
+}
+function renderTrackRow(track,playlistContext){
+ const row=document.createElement("div");row.className="track";
+ const cover=document.createElement("div");cover.className="cover";cover.textContent="♫";
+ const info=document.createElement("div");info.className="info";
+ const name=document.createElement("strong");name.textContent=track.name;
+ const artist=document.createElement("small");
+ artist.textContent=(track.artist||"Local audio")+(track.remoteOnly?" · PC library":track.cloudId?" · Synced":"");
+ info.append(name,artist);
+ row.append(cover,info,button("▶","",()=>playTrack(track.id)));
+ const fav=button(track.favorite?"♥":"♡",track.favorite?"heart":"",()=>toggleFavorite(track.id));
+ fav.setAttribute("aria-label","Toggle favourite");row.append(fav);
+ if(track.remoteOnly)row.append(button("↓","download",()=>downloadRemote(track.id)));
+ if(playlistContext){
+  row.append(button("Remove","remove-playlist-track",()=>removeFromPlaylist(track)));
+ }else if(playlists.length){
+  const picker=document.createElement("select");
+  picker.className="playlist-picker";picker.setAttribute("aria-label","Add to playlist");
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="+ Playlist";picker.append(placeholder);
+  for(const playlist of playlists){
+   const key=track.cloudId||track.id;
+   if((playlist.trackIds||[]).includes(key)||(playlist.trackIds||[]).includes(track.id))continue;
+   const option=document.createElement("option");option.value=playlist.id;option.textContent=playlist.name;picker.append(option);
+  }
+  picker.addEventListener("change",async()=>{
+   if(!picker.value)return;
+   const id=picker.value;picker.disabled=true;
+   try{await addToPlaylist(track,id);}catch(error){say("Could not add track: "+error.message);}
+   picker.disabled=false;
+  });
+  row.append(picker);
+ }else{
+  row.append(button("+ Playlist","add-playlist",()=>setView("Playlists")));
+ }
+ row.append(button("⋯","",()=>removeTrack(track.id)));
+ return row;
+}
+function renderPlaylistPage(root){
+ const form=document.createElement("form");form.className="create-playlist";
+ const input=document.createElement("input");input.type="text";input.maxLength=80;input.placeholder="Name your playlist";input.required=true;
+ const create=button("＋ Create playlist","playlist-create");
+ create.type="submit";form.append(input,create);
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  try{await createPlaylist(input.value);input.value="";say("Playlist created.");}
+  catch(error){say("Could not create playlist: "+error.message);}
+ });
+ root.append(form);
+ if(!playlists.length){
+  const empty=document.createElement("div");empty.className="empty";
+  empty.textContent="No playlists yet. Create one above, then add tracks from Your Library.";
+  root.append(empty);return;
+ }
+ const grid=document.createElement("div");grid.className="playlist-grid";
+ for(const playlist of playlists){
+  const card=document.createElement("article");card.className="playlist-card";
+  const icon=document.createElement("div");icon.className="playlist-icon";icon.textContent="♫";
+  const title=document.createElement("strong");title.textContent=playlist.name;
+  const count=document.createElement("small");count.textContent=(playlistTracks(playlist).length)+" tracks";
+  const open=button("Open playlist","playlist-open",()=>openPlaylist(playlist.id));
+  const remove=button("Delete","playlist-delete",()=>deletePlaylist(playlist.id));
+  card.append(icon,title,count,open,remove);grid.append(card);
+ }
+ root.append(grid);
+}
 function render(){
  const query=el("search").value.trim().toLowerCase();
+ const root=el("tracks");root.replaceChildren();
+ if(view==="Playlists"){
+  el("viewTitle").textContent="Your playlists";
+  el("count").textContent=playlists.length+" playlists";
+  renderPlaylistPage(root);return;
+ }
+ if(view==="PlaylistDetail"){
+  const playlist=playlists.find(p=>p.id===currentPlaylistId);
+  if(!playlist){view="Playlists";currentPlaylistId=null;render();return;}
+  el("viewTitle").textContent=playlist.name;
+  const items=playlistTracks(playlist).filter(t=>(t.name+" "+(t.artist||"")).toLowerCase().includes(query));
+  el("count").textContent=items.length+" tracks";
+  root.append(button("← All playlists","back-playlists",()=>setView("Playlists")));
+  if(!items.length){
+   const empty=document.createElement("div");empty.className="empty";
+   empty.textContent="This playlist is empty. Open Your Library and use the + Playlist selector beside a track to add it.";
+   root.append(empty);return;
+  }
+  for(const track of items)root.append(renderTrackRow(track,playlist));
+  return;
+ }
  let items=allTracks().filter(t=>(t.name+" "+(t.artist||"")).toLowerCase().includes(query));
  if(view==="Favourites")items=items.filter(t=>t.favorite);
  el("viewTitle").textContent=view==="Home"?"Your library":view;
  el("count").textContent=items.length+" tracks";
- const root=el("tracks");root.replaceChildren();
- if(!items.length){const empty=document.createElement("div");empty.className="empty";empty.innerHTML="<b>Your sound starts here.</b><br>Import audio files you own or have permission to use.<br><br>Connect PC Sync to share one library across devices.";root.append(empty);return;}
- for(const track of items){
-  const row=document.createElement("div");row.className="track";
-  const cover=document.createElement("div");cover.className="cover";cover.textContent="♫";
-  const info=document.createElement("div");info.className="info";
-  const name=document.createElement("strong");name.textContent=track.name;
-  const artist=document.createElement("small");artist.textContent=(track.artist||"Local audio")+(track.remoteOnly?" · PC library":track.cloudId?" · Synced":"");
-  info.append(name,artist);
-  row.append(cover,info,button("▶","",()=>playTrack(track.id)));
-  const fav=button(track.favorite?"♥":"♡",track.favorite?"heart":"",()=>toggleFavorite(track.id));fav.setAttribute("aria-label","Toggle favourite");row.append(fav);
-  if(track.remoteOnly)row.append(button("↓","download",()=>downloadRemote(track.id)));
-  row.append(button("⋯","",()=>removeTrack(track.id)));
-  root.append(row);
+ if(!items.length){
+  const empty=document.createElement("div");empty.className="empty";
+  empty.innerHTML="<b>Your sound starts here.</b><br>Import audio files you own or have permission to use.<br><br>Connect ULTRON Sync to share one library across devices.";
+  root.append(empty);return;
  }
+ for(const track of items)root.append(renderTrackRow(track,null));
+}
+function newPlaylistId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes).map(v=>v.toString(16).padStart(2,"0")).join("");}
+async function createPlaylist(name){
+ const clean=String(name||"").trim().replace(/\s+/g," ").slice(0,80);
+ if(!clean)throw new Error("Enter a playlist name.");
+ if(playlists.some(p=>p.name.toLowerCase()===clean.toLowerCase()))throw new Error("A playlist with that name already exists.");
+ const now=Date.now();
+ const playlist={id:newPlaylistId(),name:clean,trackIds:[],createdAt:now,updatedAt:now,deletedAt:null};
+ await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Playlist created locally. Sync pending: "+error.message);}}
+}
+function openPlaylist(id){currentPlaylistId=id;view="PlaylistDetail";syncActiveNav();render();}
+function syncActiveNav(){
+ const activeView=view==="PlaylistDetail"?"Playlists":view;
+ document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===activeView));
+}
+async function deletePlaylist(id){
+ const playlist=playlists.find(p=>p.id===id);if(!playlist)return;
+ if(!confirm('Delete playlist "'+playlist.name+'"? Your music files will not be deleted.'))return;
+ playlist.deletedAt=Date.now();playlist.updatedAt=playlist.deletedAt;
+ await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
+ if(currentPlaylistId===id)currentPlaylistId=null;
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Playlist deleted on this device. Sync pending: "+error.message);return;}}
+ say("Playlist deleted. Your tracks are safe.");
+}
+async function addToPlaylist(track,playlistId){
+ const playlist=playlists.find(p=>p.id===playlistId);
+ if(!playlist)throw new Error("Playlist not found.");
+ const key=track.cloudId||track.id;
+ const ids=new Set(playlist.trackIds||[]);
+ if(ids.has(key)||ids.has(track.id)){say("That track is already in "+playlist.name+".");return;}
+ ids.add(key);playlist.trackIds=[...ids];playlist.updatedAt=Date.now();
+ await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Added locally. Playlist sync pending: "+error.message);return;}}
+ say('Added "'+track.name+'" to '+playlist.name+".");
+}
+async function removeFromPlaylist(track){
+ const playlist=playlists.find(p=>p.id===currentPlaylistId);if(!playlist)return;
+ const removeIds=new Set([track.id,track.cloudId].filter(Boolean));
+ playlist.trackIds=(playlist.trackIds||[]).filter(id=>!removeIds.has(id));playlist.updatedAt=Date.now();
+ await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Removed locally. Playlist sync pending: "+error.message);return;}}
+ say("Removed from playlist. The music file is still in your library.");
 }
 async function importFiles(files){
  let added=0, imported=[];
@@ -124,6 +304,7 @@ async function importFiles(files){
   let sent=0;
   for(const track of imported){try{await uploadLocalTrack(track);sent++;}catch(error){console.warn(error);}}
   await fetchRemoteTracks();
+  await syncPlaylists();
   say(sent===added?added+" track(s) saved and synced to your PC library.":sent+" of "+added+" track(s) synced. The rest remain on this device.");
  }else say(added?added+" track(s) saved on this device. Connect PC Sync to share them.":"No supported audio files selected.");
 }
@@ -133,17 +314,24 @@ async function toggleFavorite(id){
  else{const favourites=remoteFavourites();if(favourites.has(id))favourites.delete(id);else favourites.add(id);saveRemoteFavourites(favourites);}
  await refresh();
 }
+async function removeLocalOnlyTrackFromPlaylists(trackId){
+ for(const playlist of playlistRecords){
+  const next=(playlist.trackIds||[]).filter(key=>key!==trackId);
+  if(next.length!==(playlist.trackIds||[]).length){playlist.trackIds=next;playlist.updatedAt=Date.now();await dbRequest("readwrite",store=>store.put(playlist),PLAYLIST_STORE);}
+ }
+}
 async function removeTrack(id){
  const local=library.find(x=>x.id===id);
  if(local){
   const message=local.cloudId?"Remove the downloaded/local copy from this device? The shared PC copy will remain.":"Remove this track from this device?";
   if(!confirm(message))return;
-  if(currentId===id){audio.pause();audio.removeAttribute("src");currentId=null;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}
+  if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}currentId=null;el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}
+  if(!local.cloudId)await removeLocalOnlyTrackFromPlaylists(local.id);
   await dbRequest("readwrite",s=>s.delete(id));await refresh();return;
  }
  const remote=remoteTracks.find(x=>x.id===id);
  if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the shared PC library for all devices?')){
-  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);render();say("Track deleted from the shared PC library.");}
+  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();currentId=null;el("toggle").textContent="▶";el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";}await syncPlaylists();render();say("Track deleted from the shared PC library.");}
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
@@ -151,7 +339,7 @@ async function playTrack(id){
  const local=library.find(x=>x.id===id);
  if(local){
   if(currentURL)URL.revokeObjectURL(currentURL);
-  currentURL=URL.createObjectURL(local.blob);currentId=id;audio.src=currentURL;
+  audio.pause();currentURL=URL.createObjectURL(local.blob);currentId=id;audio.src=currentURL;el("progress").value=0;
   audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(()=>say("Tap play again to start this track."));
   el("nowTitle").textContent=local.name;el("nowArtist").textContent=local.artist||"Local audio";return;
  }
@@ -162,7 +350,7 @@ async function playTrack(id){
   const base=syncBase();
   if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
   currentId=id;
-  audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);
+  audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this PC track."));
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from PC";
  }catch(error){say("Cannot reach the PC library: "+error.message);}
@@ -181,7 +369,7 @@ async function downloadRemote(id){
   await dbRequest("readwrite",s=>s.put(local));await refresh();say(remote.name+" is saved on this device for offline playback.");
  }catch(error){say("Offline download failed: "+error.message);}
 }
-function moveTrack(step){const tracks=allTracks();if(!tracks.length)return;let i=tracks.findIndex(t=>t.id===currentId);i=(i+step+tracks.length)%tracks.length;playTrack(tracks[i].id);}
+function moveTrack(step){let tracks=allTracks();if(view==="PlaylistDetail"){const playlist=playlists.find(p=>p.id===currentPlaylistId);if(playlist)tracks=playlistTracks(playlist);}if(!tracks.length)return;let i=tracks.findIndex(t=>t.id===currentId);if(i<0)i=step>0?-1:0;i=(i+step+tracks.length)%tracks.length;playTrack(tracks[i].id);}
 function syncBase(){
  const value=el("syncUrl").value.trim().replace(/\/+$/,"");
  if(!value)throw new Error("Enter the HTTPS Cloudflare address used by ULTRON.");
@@ -212,11 +400,58 @@ async function uploadLocalTrack(track){
  const result=await apiRequest("/api/vybe/tracks",{method:"POST",body:data});
  track.cloudId=result.track.id;
  await dbRequest("readwrite",s=>s.put(track));
+ const current=library.find(item=>item.id===track.id);
+ if(current)current.cloudId=track.cloudId;
 }
 async function fetchRemoteTracks(){
  const result=await apiRequest("/api/vybe/tracks");
  remoteTracks=Array.isArray(result.tracks)?result.tracks:[];
  render();
+}
+
+async function syncPlaylists(){
+ if(!hasSyncConfig())return;
+ const knownRemote=new Set(remoteTracks.map(t=>t.id));
+ const outgoing=playlistRecords.map(playlist=>{
+  const canonical=(playlist.trackIds||[]).map(id=>{
+   const local=library.find(track=>track.id===id||track.cloudId===id);
+   return local&&local.cloudId?local.cloudId:id;
+  }).filter(id=>knownRemote.has(id));
+  return {
+   id:playlist.id,
+   name:playlist.name,
+   track_ids:[...new Set(canonical)],
+   updated_at:Number(playlist.updatedAt||playlist.createdAt||Date.now()),
+   deleted_at:playlist.deletedAt?Number(playlist.deletedAt):null
+  };
+ });
+ const result=await apiRequest("/api/vybe/playlists/sync",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({playlists:outgoing})
+ });
+ const serverPlaylists=Array.isArray(result.playlists)?result.playlists:[];
+ for(const remote of serverPlaylists){
+  const local=playlistRecords.find(p=>p.id===remote.id);
+  if(local&&Number(local.updatedAt||local.createdAt||0)>Number(remote.updated_at||0))continue;
+  const remoteIds=Array.isArray(remote.track_ids)?remote.track_ids:[];
+  const remoteSet=new Set(remoteIds);
+  const localOnly=local?(local.trackIds||[]).filter(id=>{
+   const track=library.find(item=>item.id===id||item.cloudId===id);
+   const canonical=track&&track.cloudId?track.cloudId:id;
+   return Boolean(track)&&!remoteSet.has(canonical);
+  }):[];
+  const merged={
+   id:remote.id,
+   name:remote.name,
+   trackIds:[...new Set([...remoteIds,...localOnly])],
+   createdAt:local&&local.createdAt?local.createdAt:Date.now(),
+   updatedAt:Number(remote.updated_at||0),
+   deletedAt:remote.deleted_at?Number(remote.deleted_at):null
+  };
+  await dbRequest("readwrite",store=>store.put(merged),PLAYLIST_STORE);
+ }
+ await refresh();
 }
 async function syncAll(){
  if(!hasSyncConfig())throw new Error("Enter both the ULTRON Cloudflare URL and pairing key.");
@@ -225,6 +460,7 @@ async function syncAll(){
  let uploaded=0;
  for(const track of library){if(track.blob&&!track.cloudId){await uploadLocalTrack(track);uploaded++;}}
  await fetchRemoteTracks();
+ await syncPlaylists();
  const linked=new Set(library.map(t=>t.cloudId).filter(Boolean));
  const newOnPC=remoteTracks.filter(t=>!linked.has(t.id)).length;
  say("Connected to your PC · "+remoteTracks.length+" shared tracks · "+uploaded+" uploaded from this device.");
@@ -246,10 +482,10 @@ async function restoreSync(){
  if(savedUrl&&savedKey){try{await syncAll();}catch(error){el("syncStatus").textContent="Saved connection · PC currently unavailable. "+error.message;}}
  window.setInterval(async()=>{
   if(document.visibilityState!=="visible" || !hasSyncConfig())return;
-  try{await fetchRemoteTracks();}catch(error){console.debug("VYBE sync check:",error.message);}
+  try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE sync check:",error.message);}
  },30000);
  window.addEventListener("focus",async()=>{
-  if(hasSyncConfig()){try{await fetchRemoteTracks();}catch(error){console.debug("VYBE focus sync:",error.message);}}
+  if(hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE focus sync:",error.message);}}
  });
 }
 el("connectSync").addEventListener("click",connectSync);
@@ -257,15 +493,27 @@ el("syncNow").addEventListener("click",async()=>{try{await syncAll();}catch(erro
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
 el("fileInput").addEventListener("change",async e=>{try{await importFiles(Array.from(e.target.files||[]));}catch(err){console.error(err);say("Could not save audio. Check available device storage.");}e.target.value="";});
 el("search").addEventListener("input",()=>{if(view!=="Search")setView("Search");else render();});
-function setView(next){view=next;document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===view));if(view==="Search")el("search").focus();render();}
+function setView(next){view=next;currentPlaylistId=null;syncActiveNav();if(view==="Search")el("search").focus();render();}
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
 el("prev").onclick=()=>moveTrack(-1);el("next").onclick=()=>moveTrack(1);
 audio.addEventListener("timeupdate",()=>{if(audio.duration)el("progress").value=audio.currentTime/audio.duration*100;});
 el("progress").oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(el("progress").value)/100;};
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
+audio.addEventListener("play",()=>el("toggle").textContent="Ⅱ");
+audio.addEventListener("pause",()=>el("toggle").textContent="▶");
+audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
 audio.addEventListener("ended",()=>moveTrack(1));
-(async()=>{try{db=await openDB();await refresh();audio.volume=.8;await restoreSync();if("serviceWorker"in navigator){navigator.serviceWorker.register("./sw.js").then(()=>say("VYBE is ready. Your music library stays on this device." )).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});}}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
+(async()=>{try{db=await openDB();await refresh();audio.volume=.8;await restoreSync();if("serviceWorker"in navigator){
+ const isLocalRoot=["localhost","127.0.0.1"].includes(location.hostname)&&location.pathname==="/";
+ if(isLocalRoot){
+  navigator.serviceWorker.getRegistrations().then(registrations=>Promise.all(registrations.map(registration=>registration.unregister()))).catch(()=>{});
+  say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
+ }else{
+  const appScope=new URL(".",location.href).pathname;
+  navigator.serviceWorker.register("./sw.js",{scope:appScope}).then(()=>say("VYBE is ready. Your music library stays on this device.")).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+ }
+}}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
 </body>
 </html>
