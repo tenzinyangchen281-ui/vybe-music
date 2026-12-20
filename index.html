@@ -15,13 +15,13 @@
 <style>
 :root{color-scheme:dark;--bg:#09080d;--panel:#14121b;--panel2:#1d1926;--line:#302a3a;--muted:#a59aae;--text:#f7f2ff;--purple:#bd8cff;--purple2:#8b55d7}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#302044 0,transparent 42%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
-button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh;padding-bottom:112px}.sidebar{width:218px;background:#100e16;border-right:1px solid var(--line);padding:28px 17px;flex-shrink:0}.logo{font-size:29px;font-weight:900;letter-spacing:4px;color:var(--purple);margin:3px 8px 42px}.section{font-size:10px;letter-spacing:2px;color:#877e91;margin:26px 10px 10px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#c9c1d4;border:0;padding:13px 11px;border-radius:10px;margin:4px 0}.nav.active,.nav:hover{background:#292333;color:white}.import{background:linear-gradient(120deg,#d4b3ff,#a66cff);color:#160d22;border:0;border-radius:30px;padding:13px 19px;font-weight:750;margin-top:22px}.main{flex:1;padding:28px 32px;min-width:0;max-width:1250px;margin:0 auto}.top{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:28px;padding:10px 0;background:linear-gradient(180deg,rgba(9,8,13,.98) 72%,rgba(9,8,13,0));backdrop-filter:blur(10px)}
+button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh;padding-bottom:112px}.sidebar{width:218px;background:#100e16;border-right:1px solid var(--line);padding:28px 17px;flex-shrink:0}.logo{font-size:29px;font-weight:900;letter-spacing:4px;color:var(--purple);margin:3px 8px 42px}.section{font-size:10px;letter-spacing:2px;color:#877e91;margin:26px 10px 10px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#c9c1d4;border:0;padding:13px 11px;border-radius:10px;margin:4px 0}.nav.active,.nav:hover{background:#292333;color:white}.import{background:linear-gradient(120deg,#d4b3ff,#a66cff);color:#160d22;border:0;border-radius:30px;padding:13px 19px;font-weight:750;margin-top:22px}.main{flex:1;padding:28px 32px;min-width:0;max-width:1250px;margin:0 auto}.top{position:sticky;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:6;display:flex;justify-content:space-between;align-items:center;gap:14px;margin:8px 0 22px;padding:14px 0 16px;background:rgba(9,8,13,.97);backdrop-filter:blur(12px);border-radius:16px}
 body.explore-mode .sync-panel,body.explore-mode #operationProgress,body.explore-mode .hero{display:none!important}
 body.explore-mode .main{padding-top:12px}
 body.explore-mode .heading{margin-top:8px}
 body.explore-mode #tracks{min-height:180px}
 .sync-panel[hidden],.hero[hidden],#operationProgress[hidden]{display:none!important}
-body.explore-mode #status{display:none!important}.search{width:min(440px,70%);padding:14px 18px;border-radius:30px;background:#15131b;border:1px solid #38313f;color:white;outline:none}.search:focus{border-color:var(--purple)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
+body.explore-mode #status{display:none!important}.search{width:min(440px,70%);min-height:54px;padding:15px 20px;border-radius:30px;background:#1b1721;border:1px solid #554761;color:#fff;caret-color:var(--purple);font-size:17px;line-height:1.35;outline:none;appearance:none;-webkit-appearance:none;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 28px)}.search:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(189,140,255,.17)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
 .sync-panel{background:rgba(20,18,27,.95);border:1px solid #393140;border-radius:14px;margin:0 0 22px;padding:13px 16px}
 .sync-panel summary{cursor:pointer;font-size:13px;font-weight:700;color:#e6d7f8;list-style:none}
 .sync-panel summary::-webkit-details-marker{display:none}
@@ -64,8 +64,21 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);pa
 .track-action-item.danger{color:#ff8585}
 .track-action-item.danger .action-icon{color:#ff8585}
 .track-action-item.subtle{font-weight:500;color:var(--muted);font-size:13px}
+.controls .video-mode-button{border:1px solid #554363;border-radius:22px;padding:8px 11px;font-size:12px;color:#e5d7f4;white-space:nowrap}
+.controls .video-mode-button:disabled{display:none}
+.music-video-backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.music-video-backdrop[hidden]{display:none!important}
+.music-video-sheet{width:min(100%,900px);max-height:92vh;overflow:auto;background:#17141d;border:1px solid #493b58;border-radius:20px;padding:14px;box-shadow:0 22px 80px rgba(0,0,0,.65)}
+.music-video-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 12px}
+.music-video-header strong{display:block;font-size:16px}
+.music-video-header small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.music-video-header button{border:0;border-radius:50%;width:38px;height:38px;background:#30283b;color:#fff;font-size:25px}
+.music-video-frame-wrap{width:100%;aspect-ratio:16/9;min-height:200px;background:#000;border-radius:12px;overflow:hidden}
+.music-video-frame-wrap iframe{display:block;width:100%;height:100%;min-height:200px;border:0}
+.music-video-note{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 2px 2px}
+@media(max-width:720px){.controls .video-mode-button{font-size:11px;padding:7px 9px}.music-video-backdrop{padding:10px}.music-video-sheet{padding:11px;border-radius:16px}}
 @keyframes sheet-rise{from{transform:translateY(14px);opacity:.5}to{transform:translateY(0);opacity:1}}
-@media(max-width:720px){.sync-fields{grid-template-columns:1fr}.sync-actions{grid-column:1}.sync-status{grid-column:1}.app{padding-bottom:150px}.sidebar{width:68px;padding:17px 7px}.logo{font-size:14px;letter-spacing:1px;margin:8px 2px 32px}.section{font-size:8px;letter-spacing:0;margin:20px 2px 8px}.nav{font-size:0;text-align:center;padding:14px 4px}.nav .ico{font-size:18px}.sidebar .import{font-size:0;padding:12px;width:100%}.sidebar .import:after{content:"＋";font-size:19px}.main{padding:18px 13px}.top{margin-bottom:18px}.tagline{display:none}.search{width:100%}.hero{padding:22px;min-height:170px}.hero h1{font-size:29px}.hero-mark{font-size:62px;margin-right:0}.player{min-height:135px;flex-wrap:wrap;gap:6px 12px;padding:10px 13px 18px}.now{width:calc(100% - 8px)}.controls{order:3;flex:1;justify-content:flex-start}.progress-wrap{order:2;width:calc(100% - 8px)}.volume{display:none}.track{gap:9px;padding:10px 7px}.track button{padding:6px}}
+@media(max-width:720px){.sync-fields{grid-template-columns:1fr}.sync-actions{grid-column:1}.sync-status{grid-column:1}.app{padding-bottom:150px}.sidebar{width:68px;padding:17px 7px}.logo{font-size:14px;letter-spacing:1px;margin:8px 2px 32px}.section{font-size:8px;letter-spacing:0;margin:20px 2px 8px}.nav{font-size:0;text-align:center;padding:14px 4px}.nav .ico{font-size:18px}.sidebar .import{font-size:0;padding:12px;width:100%}.sidebar .import:after{content:"＋";font-size:19px}.main{padding:24px 13px 18px}.top{top:calc(env(safe-area-inset-top,0px) + 8px);margin:8px 0 20px;padding:13px 0 15px}.search{width:100%;min-height:56px;font-size:17px;padding:16px 20px}.tagline{display:none}.search{width:100%}.hero{padding:22px;min-height:170px}.hero h1{font-size:29px}.hero-mark{font-size:62px;margin-right:0}.player{min-height:135px;flex-wrap:wrap;gap:6px 12px;padding:10px 13px 18px}.now{width:calc(100% - 8px)}.controls{order:3;flex:1;justify-content:flex-start}.progress-wrap{order:2;width:calc(100% - 8px)}.volume{display:none}.track{gap:9px;padding:10px 7px}.track button{padding:6px}}
 
 .create-playlist{display:flex;gap:10px;margin:12px 0 18px;max-width:560px}
 .create-playlist input{flex:1;min-width:0;background:#15131b;border:1px solid #38313f;border-radius:10px;padding:12px 14px;color:#fff;outline:none}
@@ -145,7 +158,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);pa
 </div>
 <footer class="player">
  <div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a track from your library</small></div>
- <div class="controls"><button id="prev" aria-label="Previous track">⏮</button><button class="play" id="toggle" aria-label="Play">▶</button><button id="next" aria-label="Next track">⏭</button></div>
+ <div class="controls"><button id="prev" aria-label="Previous track">⏮</button><button class="play" id="toggle" aria-label="Play">▶</button><button id="next" aria-label="Next track">⏭</button><button id="videoMode" class="video-mode-button" type="button" aria-label="Watch music video" title="Watch music video" disabled>▣ Video</button></div>
  <div class="progress-wrap"><input class="progress" id="progress" type="range" min="0" max="100" value="0" aria-label="Seek"></div>
  <input class="volume" id="volume" type="range" min="0" max="1" step=".01" value=".8" aria-label="Volume">
 </footer>
@@ -163,12 +176,26 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);pa
   <div class="track-action-options" id="trackActionOptions"></div>
  </section>
 </div>
+<div class="music-video-backdrop" id="musicVideoBackdrop" hidden>
+ <section class="music-video-sheet" role="dialog" aria-modal="true" aria-labelledby="musicVideoTitle">
+  <header class="music-video-header">
+   <div><strong id="musicVideoTitle">Music video</strong><small id="musicVideoSubtitle">Online video · Internet required</small></div>
+   <button id="musicVideoClose" type="button" aria-label="Close music video">×</button>
+  </header>
+  <div class="music-video-frame-wrap">
+   <iframe id="musicVideoFrame" title="Official music video" src="about:blank" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  </div>
+  <p class="music-video-note">Music video plays online through YouTube's official player. Your downloaded VYBE copy remains audio-only for offline listening.</p>
+ </section>
+</div>
 <audio id="audio" preload="metadata"></audio>
 <script>
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
 let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null, playbackQueueIds=[];
 let playNextIds=[], queuedTrackIds=[], activeActionTrack=null, activeActionPlaylist=null;
+let videoResumeAudio=false, videoModalTrackId=null;
+const VIDEO_LINKS_KEY="vybe-track-video-links";
 const ONLINE_PROVIDERS=[
  {id:"youtube-music",name:"YouTube Music",description:"Search songs, albums and music videos.",url:q=>"https://music.youtube.com/search?q="+encodeURIComponent(q),mark:"YT"},
  {id:"apple-music",name:"Apple Music",description:"Search the Apple Music catalogue and play with your account.",url:q=>"https://music.apple.com/search?term="+encodeURIComponent(q),mark:"♫"},
@@ -256,6 +283,95 @@ function renderTrackRow(track,playlistContext){
  row.append(more);
  return row;
 }
+function readTrackVideoLinks(){
+ try{return JSON.parse(localStorage.getItem(VIDEO_LINKS_KEY)||"{}");}catch{return {};}
+}
+function trackVideoKey(track){
+ return String(track.cloudId||track.id||"");
+}
+function getTrackVideoUrl(track){
+ if(!track)return "";
+ const links=readTrackVideoLinks();
+ return track.videoUrl||links[trackVideoKey(track)]||"";
+}
+function extractYouTubeVideoId(value){
+ let parsed;
+ try{parsed=new URL(String(value||"").trim());}catch{return "";}
+ const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
+ if(!["youtube.com","m.youtube.com","music.youtube.com","youtu.be","youtube-nocookie.com"].includes(host))return "";
+ let id="";
+ if(host==="youtu.be")id=parsed.pathname.split("/").filter(Boolean)[0]||"";
+ else if(parsed.pathname==="/watch")id=parsed.searchParams.get("v")||"";
+ else{
+  const parts=parsed.pathname.split("/").filter(Boolean);
+  if(parts.length>=2&&["embed","shorts","live","v"].includes(parts[0]))id=parts[1];
+ }
+ return /^[A-Za-z0-9_-]{11}$/.test(id)?id:"";
+}
+async function saveTrackVideoLink(track,url){
+ const key=trackVideoKey(track);
+ if(!key)throw new Error("This track has no stable ID.");
+ const local=library.find(item=>item.id===track.id||item.id===key||item.cloudId===key);
+ if(local){
+  local.videoUrl=url;
+  await dbRequest("readwrite",store=>store.put(local));
+ }else{
+  const links=readTrackVideoLinks();links[key]=url;
+  localStorage.setItem(VIDEO_LINKS_KEY,JSON.stringify(links));
+ }
+ track.videoUrl=url;
+ updateVideoModeButton();
+}
+async function removeTrackVideoLink(track){
+ const key=trackVideoKey(track);
+ const local=library.find(item=>item.id===track.id||item.id===key||item.cloudId===key);
+ if(local){delete local.videoUrl;await dbRequest("readwrite",store=>store.put(local));}
+ const links=readTrackVideoLinks();delete links[key];localStorage.setItem(VIDEO_LINKS_KEY,JSON.stringify(links));
+ updateVideoModeButton();
+}
+function findCurrentlyPlayingTrack(){
+ return library.find(item=>item.id===currentId||item.cloudId===currentId)||remoteTracks.find(item=>item.id===currentId)||null;
+}
+function updateVideoModeButton(){
+ const track=findCurrentlyPlayingTrack();
+ const videoButton=el("videoMode");
+ if(videoButton)videoButton.disabled=!(track&&getTrackVideoUrl(track));
+}
+function linkTrackVideo(track){
+ const pasted=prompt("Paste the YouTube music-video URL for "+track.name+". VYBE will play it online in the official YouTube player.",getTrackVideoUrl(track)||"");
+ if(pasted===null)return;
+ const id=extractYouTubeVideoId(pasted);
+ if(!id){say("Please paste a valid YouTube video link.");return;}
+ saveTrackVideoLink(track,"https://www.youtube.com/watch?v="+id).then(()=>{
+  say("Music-video link saved on this device for "+track.name+".");
+ }).catch(error=>say("Could not save music-video link: "+error.message));
+}
+function findTrackVideo(track){
+ const query=[track.name,track.artist,"official music video"].filter(Boolean).join(" ");
+ window.open("https://www.youtube.com/results?search_query="+encodeURIComponent(query),"_blank","noopener");
+ say("Find the official video, copy its URL, then choose Link Music Video in VYBE.");
+}
+function openTrackVideo(track){
+ const videoId=extractYouTubeVideoId(getTrackVideoUrl(track));
+ if(!videoId){say("Link a valid YouTube music video first.");return;}
+ if(!navigator.onLine){say("Music video needs internet. Your downloaded audio remains available offline.");return;}
+ videoResumeAudio=!audio.paused&&Boolean(audio.src);
+ if(videoResumeAudio)audio.pause();
+ videoModalTrackId=track.id;
+ el("musicVideoTitle").textContent=track.name||"Music video";
+ el("musicVideoSubtitle").textContent=(track.artist||"Artist")+" · Online video";
+ el("musicVideoFrame").src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(videoId)+"?autoplay=1&playsinline=1&rel=0";
+ el("musicVideoBackdrop").hidden=false;
+}
+function closeMusicVideo(){
+ el("musicVideoFrame").src="about:blank";
+ el("musicVideoBackdrop").hidden=true;
+ videoModalTrackId=null;
+ if(videoResumeAudio&&audio.src){
+  audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play to resume the audio-only track."));
+ }
+ videoResumeAudio=false;
+}
 function closeTrackMenu(){
  el("trackActionBackdrop").hidden=true;
  el("trackActionOptions").replaceChildren();
@@ -337,11 +453,22 @@ function openTrackMenu(track,playlistContext=null){
  }else{
   addTrackAction("Create a playlist first","＋",()=>{closeTrackMenu();setView("Playlists");});
  }
- addActionGroup("Music");
- if(track.remoteOnly){
-  addTrackAction("Download to this device","↓",async()=>{closeTrackMenu();await downloadRemote(track.id);});
+ addActionGroup("Music Video");
+ const linkedVideo=getTrackVideoUrl(track);
+ if(linkedVideo){
+  addTrackAction("Watch Music Video","▣",()=>{closeTrackMenu();openTrackVideo(track);});
+  addTrackAction("Find a different music video","⌕",()=>{closeTrackMenu();findTrackVideo(track);});
+  addTrackAction("Change Music Video Link","↗",()=>{closeTrackMenu();linkTrackVideo(track);});
+  addTrackAction("Remove Music Video Link","×",async()=>{closeTrackMenu();await removeTrackVideoLink(track);say("Music-video link removed.");},{danger:true});
  }else{
-  addTrackAction("Available offline on this device","✓",()=>closeTrackMenu(),{disabled:true,subtle:true});
+  addTrackAction("Find Music Video","⌕",()=>{closeTrackMenu();findTrackVideo(track);});
+  addTrackAction("Link Music Video","▣",()=>{closeTrackMenu();linkTrackVideo(track);});
+ }
+ addActionGroup("Audio");
+ if(track.remoteOnly){
+  addTrackAction("Download audio to this device","↓",async()=>{closeTrackMenu();await downloadRemote(track.id);});
+ }else{
+  addTrackAction("Audio available offline on this device","✓",()=>closeTrackMenu(),{disabled:true,subtle:true});
  }
  addTrackAction("Play Artist Mix","◉",()=>playArtistMix(track));
  addTrackAction("View Artist","♙",()=>viewTrackArtist(track));
@@ -351,8 +478,7 @@ function openTrackMenu(track,playlistContext=null){
  }
  addTrackAction(track.remoteOnly?"Delete from shared PC library":"Remove from this device","▣",async()=>{
   closeTrackMenu();await removeTrack(track.id);
- },{danger:true});
- el("trackActionBackdrop").hidden=false;
+ },{danger:true});el("trackActionBackdrop").hidden=false;
 }
 function queueTracksForCurrentView(){
  let items=allTracks();
@@ -893,19 +1019,26 @@ el("search").addEventListener("input",()=>{
 });
 function setView(next){
  view=next;currentPlaylistId=null;syncActiveNav();
- if(view==="Search"||view==="Explore")el("search").focus();
+ if(view==="Search"||view==="Explore")el("search").focus({preventScroll:true});
  render();
 }
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 el("trackActionClose").addEventListener("click",closeTrackMenu);
+el("videoMode").addEventListener("click",()=>{const track=findCurrentlyPlayingTrack();if(track)openTrackVideo(track);});
+el("musicVideoClose").addEventListener("click",closeMusicVideo);
+el("musicVideoBackdrop").addEventListener("click",event=>{if(event.target===el("musicVideoBackdrop"))closeMusicVideo();});
+window.addEventListener("offline",()=>{if(videoModalTrackId){closeMusicVideo();say("Offline now. Continue with the downloaded audio version.");}});
 el("trackActionBackdrop").addEventListener("click",event=>{if(event.target===el("trackActionBackdrop"))closeTrackMenu();});
-document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!el("trackActionBackdrop").hidden)closeTrackMenu();});
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&!el("trackActionBackdrop").hidden)closeTrackMenu();
+ if(event.key==="Escape"&&!el("musicVideoBackdrop").hidden)closeMusicVideo();
+});
 el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
 el("prev").onclick=()=>moveTrack(-1);el("next").onclick=()=>moveTrack(1);
 audio.addEventListener("timeupdate",()=>{if(audio.duration)el("progress").value=audio.currentTime/audio.duration*100;});
 el("progress").oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(el("progress").value)/100;};
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
-audio.addEventListener("play",()=>el("toggle").textContent="Ⅱ");
+audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();});
 audio.addEventListener("pause",()=>el("toggle").textContent="▶");
 audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
 audio.addEventListener("ended",()=>moveTrack(1));
