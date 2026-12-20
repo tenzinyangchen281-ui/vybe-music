@@ -93,7 +93,7 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 <script>
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
-let db, library=[], remoteTracks=[], playlists=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null;
+let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null;
 const REMOTE_FAV_KEY="vybe-remote-favourites";
 function remoteFavourites(){try{return new Set(JSON.parse(localStorage.getItem(REMOTE_FAV_KEY)||"[]"));}catch{return new Set();}}
 function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stringify([...set]));}
@@ -129,7 +129,8 @@ async function refresh(){
   dbRequest("readonly",s=>s.getAll(),PLAYLIST_STORE)
  ]);
  library=results[0]||[];
- playlists=results[1]||[];
+ playlistRecords=results[1]||[];
+ playlists=playlistRecords.filter(p=>!p.deletedAt);
  render();
 }
 function button(label,cls,action){
@@ -244,11 +245,13 @@ function render(){
  }
  for(const track of items)root.append(renderTrackRow(track,null));
 }
+function newPlaylistId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes).map(v=>v.toString(16).padStart(2,"0")).join("");}
 async function createPlaylist(name){
  const clean=String(name||"").trim().replace(/\s+/g," ").slice(0,80);
  if(!clean)throw new Error("Enter a playlist name.");
  if(playlists.some(p=>p.name.toLowerCase()===clean.toLowerCase()))throw new Error("A playlist with that name already exists.");
- const playlist={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),name:clean,trackIds:[],createdAt:Date.now()};
+ const now=Date.now();
+ const playlist={id:newPlaylistId(),name:clean,trackIds:[],createdAt:now,updatedAt:now,deletedAt:null};
  await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
  await refresh();
 }
@@ -260,9 +263,12 @@ function syncActiveNav(){
 async function deletePlaylist(id){
  const playlist=playlists.find(p=>p.id===id);if(!playlist)return;
  if(!confirm('Delete playlist "'+playlist.name+'"? Your music files will not be deleted.'))return;
- await dbRequest("readwrite",s=>s.delete(id),PLAYLIST_STORE);
+ playlist.deletedAt=Date.now();playlist.updatedAt=playlist.deletedAt;
+ await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
  if(currentPlaylistId===id)currentPlaylistId=null;
- await refresh();say("Playlist deleted. Your tracks are safe.");
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Playlist deleted on this device. Sync pending: "+error.message);return;}}
+ say("Playlist deleted. Your tracks are safe.");
 }
 async function addToPlaylist(track,playlistId){
  const playlist=playlists.find(p=>p.id===playlistId);
@@ -270,16 +276,20 @@ async function addToPlaylist(track,playlistId){
  const key=track.cloudId||track.id;
  const ids=new Set(playlist.trackIds||[]);
  if(ids.has(key)||ids.has(track.id)){say("That track is already in "+playlist.name+".");return;}
- ids.add(key);playlist.trackIds=[...ids];
+ ids.add(key);playlist.trackIds=[...ids];playlist.updatedAt=Date.now();
  await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
- await refresh();say('Added "'+track.name+'" to '+playlist.name+".");
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Added locally. Playlist sync pending: "+error.message);return;}}
+ say('Added "'+track.name+'" to '+playlist.name+".");
 }
 async function removeFromPlaylist(track){
  const playlist=playlists.find(p=>p.id===currentPlaylistId);if(!playlist)return;
  const removeIds=new Set([track.id,track.cloudId].filter(Boolean));
- playlist.trackIds=(playlist.trackIds||[]).filter(id=>!removeIds.has(id));
+ playlist.trackIds=(playlist.trackIds||[]).filter(id=>!removeIds.has(id));playlist.updatedAt=Date.now();
  await dbRequest("readwrite",s=>s.put(playlist),PLAYLIST_STORE);
- await refresh();say("Removed from playlist. The music file is still in your library.");
+ await refresh();
+ if(hasSyncConfig()){try{await syncPlaylists();}catch(error){say("Removed locally. Playlist sync pending: "+error.message);return;}}
+ say("Removed from playlist. The music file is still in your library.");
 }
 async function importFiles(files){
  let added=0, imported=[];
@@ -293,6 +303,7 @@ async function importFiles(files){
   let sent=0;
   for(const track of imported){try{await uploadLocalTrack(track);sent++;}catch(error){console.warn(error);}}
   await fetchRemoteTracks();
+  await syncPlaylists();
   say(sent===added?added+" track(s) saved and synced to your PC library.":sent+" of "+added+" track(s) synced. The rest remain on this device.");
  }else say(added?added+" track(s) saved on this device. Connect PC Sync to share them.":"No supported audio files selected.");
 }
@@ -387,6 +398,51 @@ async function fetchRemoteTracks(){
  remoteTracks=Array.isArray(result.tracks)?result.tracks:[];
  render();
 }
+
+async function syncPlaylists(){
+ if(!hasSyncConfig())return;
+ const knownRemote=new Set(remoteTracks.map(t=>t.id));
+ const outgoing=playlistRecords.map(playlist=>{
+  const canonical=(playlist.trackIds||[]).map(id=>{
+   const local=library.find(track=>track.id===id||track.cloudId===id);
+   return local&&local.cloudId?local.cloudId:id;
+  }).filter(id=>knownRemote.has(id));
+  return {
+   id:playlist.id,
+   name:playlist.name,
+   track_ids:[...new Set(canonical)],
+   updated_at:Number(playlist.updatedAt||playlist.createdAt||Date.now()),
+   deleted_at:playlist.deletedAt?Number(playlist.deletedAt):null
+  };
+ });
+ const result=await apiRequest("/api/vybe/playlists/sync",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({playlists:outgoing})
+ });
+ const serverPlaylists=Array.isArray(result.playlists)?result.playlists:[];
+ for(const remote of serverPlaylists){
+  const local=playlistRecords.find(p=>p.id===remote.id);
+  if(local&&Number(local.updatedAt||local.createdAt||0)>Number(remote.updated_at||0))continue;
+  const remoteIds=Array.isArray(remote.track_ids)?remote.track_ids:[];
+  const remoteSet=new Set(remoteIds);
+  const localOnly=local?(local.trackIds||[]).filter(id=>{
+   const track=library.find(item=>item.id===id||item.cloudId===id);
+   const canonical=track&&track.cloudId?track.cloudId:id;
+   return !remoteSet.has(canonical);
+  }):[];
+  const merged={
+   id:remote.id,
+   name:remote.name,
+   trackIds:[...new Set([...remoteIds,...localOnly])],
+   createdAt:local&&local.createdAt?local.createdAt:Date.now(),
+   updatedAt:Number(remote.updated_at||0),
+   deletedAt:remote.deleted_at?Number(remote.deleted_at):null
+  };
+  await dbRequest("readwrite",store=>store.put(merged),PLAYLIST_STORE);
+ }
+ await refresh();
+}
 async function syncAll(){
  if(!hasSyncConfig())throw new Error("Enter both the ULTRON Cloudflare URL and pairing key.");
  const health=await apiRequest("/api/vybe/health");
@@ -394,6 +450,7 @@ async function syncAll(){
  let uploaded=0;
  for(const track of library){if(track.blob&&!track.cloudId){await uploadLocalTrack(track);uploaded++;}}
  await fetchRemoteTracks();
+ await syncPlaylists();
  const linked=new Set(library.map(t=>t.cloudId).filter(Boolean));
  const newOnPC=remoteTracks.filter(t=>!linked.has(t.id)).length;
  say("Connected to your PC · "+remoteTracks.length+" shared tracks · "+uploaded+" uploaded from this device.");
@@ -415,10 +472,10 @@ async function restoreSync(){
  if(savedUrl&&savedKey){try{await syncAll();}catch(error){el("syncStatus").textContent="Saved connection · PC currently unavailable. "+error.message;}}
  window.setInterval(async()=>{
   if(document.visibilityState!=="visible" || !hasSyncConfig())return;
-  try{await fetchRemoteTracks();}catch(error){console.debug("VYBE sync check:",error.message);}
+  try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE sync check:",error.message);}
  },30000);
  window.addEventListener("focus",async()=>{
-  if(hasSyncConfig()){try{await fetchRemoteTracks();}catch(error){console.debug("VYBE focus sync:",error.message);}}
+  if(hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE focus sync:",error.message);}}
  });
 }
 el("connectSync").addEventListener("click",connectSync);
