@@ -172,7 +172,7 @@ async function downloadRemote(id){
  try{
   say("Downloading "+remote.name+" for offline playback…");
   const token=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
-  const url=syncBase()+"/api/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
+  const url=syncBase()+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
   const response=await fetch(url);
   if(!response.ok)throw new Error("Download failed ("+response.status+").");
   const blob=await response.blob();
