@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0910">
+<meta name="description" content="VYBE — your personal music space.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VYBE">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/vybe.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/vybe.svg">
+<title>VYBE — Your Music Space</title>
+<style>
+:root{color-scheme:dark;--bg:#09080d;--panel:#14121b;--panel2:#1d1926;--line:#302a3a;--muted:#a59aae;--text:#f7f2ff;--purple:#bd8cff;--purple2:#8b55d7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#302044 0,transparent 42%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh;padding-bottom:112px}.sidebar{width:218px;background:#100e16;border-right:1px solid var(--line);padding:28px 17px;flex-shrink:0}.logo{font-size:29px;font-weight:900;letter-spacing:4px;color:var(--purple);margin:3px 8px 42px}.section{font-size:10px;letter-spacing:2px;color:#877e91;margin:26px 10px 10px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#c9c1d4;border:0;padding:13px 11px;border-radius:10px;margin:4px 0}.nav.active,.nav:hover{background:#292333;color:white}.import{background:linear-gradient(120deg,#d4b3ff,#a66cff);color:#160d22;border:0;border-radius:30px;padding:13px 19px;font-weight:750;margin-top:22px}.main{flex:1;padding:28px 32px;min-width:0;max-width:1250px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:28px}.search{width:min(440px,70%);padding:14px 18px;border-radius:30px;background:#15131b;border:1px solid #38313f;color:white;outline:none}.search:focus{border-color:var(--purple)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
+@media(max-width:720px){.app{padding-bottom:150px}.sidebar{width:68px;padding:17px 7px}.logo{font-size:14px;letter-spacing:1px;margin:8px 2px 32px}.section{font-size:8px;letter-spacing:0;margin:20px 2px 8px}.nav{font-size:0;text-align:center;padding:14px 4px}.nav .ico{font-size:18px}.sidebar .import{font-size:0;padding:12px;width:100%}.sidebar .import:after{content:"＋";font-size:19px}.main{padding:18px 13px}.top{margin-bottom:18px}.tagline{display:none}.search{width:100%}.hero{padding:22px;min-height:170px}.hero h1{font-size:29px}.hero-mark{font-size:62px;margin-right:0}.player{min-height:135px;flex-wrap:wrap;gap:6px 12px;padding:10px 13px 18px}.now{width:calc(100% - 8px)}.controls{order:3;flex:1;justify-content:flex-start}.progress-wrap{order:2;width:calc(100% - 8px)}.volume{display:none}.track{gap:9px;padding:10px 7px}.track button{padding:6px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+ <div class="logo">VYBE.</div>
+ <div class="section">MENU</div>
+ <button class="nav active" data-view="Home"><span class="ico">⌂</span> &nbsp; Home</button>
+ <button class="nav" data-view="Search"><span class="ico">⌕</span> &nbsp; Search</button>
+ <button class="nav" data-view="Your Library"><span class="ico">▤</span> &nbsp; Your Library</button>
+ <button class="nav" data-view="Favourites"><span class="ico">♥</span> &nbsp; Favourites</button>
+ <div class="section">COLLECTION</div>
+ <button class="nav" data-view="Playlists"><span class="ico">♫</span> &nbsp; Playlists</button>
+ <button class="import" id="importButton">＋ Import music</button>
+</aside>
+<main class="main">
+ <div class="top"><input class="search" id="search" type="search" placeholder="⌕  Search your songs..."><span class="tagline">YOUR PERSONAL MUSIC SPACE</span></div>
+ <section class="hero"><div><div class="eyebrow">WELCOME TO YOUR SOUND</div><h1>Music without limits.</h1><p>Your library. Your playlists. Your VYBE.</p><button class="import" id="heroImport">Import your music</button></div><div class="hero-mark">♫</div></section>
+ <div class="heading"><h2 id="viewTitle">Your library</h2><span class="count" id="count">Loading…</span></div>
+ <div class="status" id="status" role="status" aria-live="polite"></div>
+ <div id="tracks"></div>
+ <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden>
+</main>
+</div>
+<footer class="player">
+ <div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a track from your library</small></div>
+ <div class="controls"><button id="prev" aria-label="Previous track">⏮</button><button class="play" id="toggle" aria-label="Play">▶</button><button id="next" aria-label="Next track">⏭</button></div>
+ <div class="progress-wrap"><input class="progress" id="progress" type="range" min="0" max="100" value="0" aria-label="Seek"></div>
+ <input class="volume" id="volume" type="range" min="0" max="1" step=".01" value=".8" aria-label="Volume">
+</footer>
+<audio id="audio" preload="metadata"></audio>
+<script>
+"use strict";
+const DB_NAME="VYBE_MUSIC_DB", STORE="tracks", DB_VERSION=1;
+let db, library=[], currentId=null, currentURL=null, view="Home";
+const audio=document.getElementById("audio");
+const el=id=>document.getElementById(id);
+function say(message){el("status").textContent=message;}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:"id"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function dbRequest(mode,fn){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode);const req=fn(tx.objectStore(STORE));req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error||new Error("Database transaction failed"));});}
+function titleFromFile(name){return name.replace(/\.[^/.]+$/,"").replace(/[_-]+/g," ");}
+async function refresh(){library=await dbRequest("readonly",s=>s.getAll());render();}
+function button(label,cls,action){const b=document.createElement("button");b.type="button";b.textContent=label;b.className=cls||"";b.addEventListener("click",action);return b;}
+function render(){
+ const query=el("search").value.trim().toLowerCase();
+ let items=library.filter(t=>(t.name+" "+(t.artist||"")).toLowerCase().includes(query));
+ if(view==="Favourites")items=items.filter(t=>t.favorite);
+ el("viewTitle").textContent=view==="Home"?"Your library":view;
+ el("count").textContent=items.length+" tracks";
+ const root=el("tracks");root.replaceChildren();
+ if(!items.length){const empty=document.createElement("div");empty.className="empty";empty.innerHTML="<b>Your sound starts here.</b><br>Import audio files you own or have permission to use.<br><br>Music is saved privately in this browser on this device.";root.append(empty);return;}
+ for(const track of items){
+  const row=document.createElement("div");row.className="track";
+  const cover=document.createElement("div");cover.className="cover";cover.textContent="♫";
+  const info=document.createElement("div");info.className="info";
+  const name=document.createElement("strong");name.textContent=track.name;
+  const artist=document.createElement("small");artist.textContent=track.artist||"Local audio";
+  info.append(name,artist);
+  row.append(cover,info,button("▶","",()=>playTrack(track.id)));
+  const fav=button(track.favorite?"♥":"♡",track.favorite?"heart":"",()=>toggleFavorite(track.id));fav.setAttribute("aria-label","Toggle favourite");row.append(fav);
+  row.append(button("⋯","",()=>removeTrack(track.id)));
+  root.append(row);
+ }
+}
+async function importFiles(files){
+ let added=0;
+ for(const file of files){
+  if(!file.type.startsWith("audio/")&&!/\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(file.name))continue;
+  const track={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),name:titleFromFile(file.name),artist:"Local audio",blob:file,favorite:false,addedAt:Date.now()};
+  await dbRequest("readwrite",s=>s.put(track));added++;
+ }
+ await refresh();say(added?added+" track(s) saved on this device.":"No supported audio files selected.");
+}
+async function toggleFavorite(id){const t=library.find(x=>x.id===id);if(!t)return;t.favorite=!t.favorite;await dbRequest("readwrite",s=>s.put(t));await refresh();}
+async function removeTrack(id){const t=library.find(x=>x.id===id);if(!t||!confirm('Remove "'+t.name+'" from this VYBE library?'))return;if(currentId===id){audio.pause();audio.removeAttribute("src");currentId=null;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}await dbRequest("readwrite",s=>s.delete(id));await refresh();}
+function playTrack(id){const t=library.find(x=>x.id===id);if(!t)return;if(currentURL)URL.revokeObjectURL(currentURL);currentURL=URL.createObjectURL(t.blob);currentId=id;audio.src=currentURL;audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(()=>say("Tap play again to start this track."));el("nowTitle").textContent=t.name;el("nowArtist").textContent=t.artist||"Local audio";}
+function moveTrack(step){if(!library.length)return;let i=library.findIndex(t=>t.id===currentId);i=(i+step+library.length)%library.length;playTrack(library[i].id);}
+el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
+el("fileInput").addEventListener("change",async e=>{try{await importFiles(Array.from(e.target.files||[]));}catch(err){console.error(err);say("Could not save audio. Check available device storage.");}e.target.value="";});
+el("search").addEventListener("input",()=>{if(view!=="Search")setView("Search");else render();});
+function setView(next){view=next;document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.view===view));if(view==="Search")el("search").focus();render();}
+document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
+el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
+el("prev").onclick=()=>moveTrack(-1);el("next").onclick=()=>moveTrack(1);
+audio.addEventListener("timeupdate",()=>{if(audio.duration)el("progress").value=audio.currentTime/audio.duration*100;});
+el("progress").oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(el("progress").value)/100;};
+el("volume").oninput=()=>audio.volume=Number(el("volume").value);
+audio.addEventListener("ended",()=>moveTrack(1));
+(async()=>{try{db=await openDB();await refresh();audio.volume=.8;if("serviceWorker"in navigator){navigator.serviceWorker.register("./sw.js").then(()=>say("VYBE is ready. Your music library stays on this device." )).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});}}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
+</script>
+</body>
+</html>
