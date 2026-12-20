@@ -239,6 +239,13 @@ async function restoreSync(){
  const savedUrl=localStorage.getItem("vybeSyncUrl")||"",savedKey=localStorage.getItem("vybeSyncKey")||"";
  el("syncUrl").value=savedUrl;el("syncKey").value=savedKey;
  if(savedUrl&&savedKey){try{await syncAll();}catch(error){el("syncStatus").textContent="Saved connection · PC currently unavailable. "+error.message;}}
+ window.setInterval(async()=>{
+  if(document.visibilityState!=="visible" || !hasSyncConfig())return;
+  try{await fetchRemoteTracks();}catch(error){console.debug("VYBE sync check:",error.message);}
+ },30000);
+ window.addEventListener("focus",async()=>{
+  if(hasSyncConfig()){try{await fetchRemoteTracks();}catch(error){console.debug("VYBE focus sync:",error.message);}}
+ });
 }
 el("connectSync").addEventListener("click",connectSync);
 el("syncNow").addEventListener("click",async()=>{try{await syncAll();}catch(error){say(error.message);el("syncStatus").textContent=error.message;}});
