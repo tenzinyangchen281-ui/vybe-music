@@ -51,10 +51,10 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
  <details class="sync-panel" id="syncPanel">
   <summary>↔ PC Sync · Share your music between devices</summary>
   <div class="sync-fields">
-   <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com/vybe-api" autocomplete="url">
+   <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url">
    <input id="syncKey" type="password" placeholder="Private pairing key" autocomplete="off">
    <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button></div>
-   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start the VYBE server and Cloudflare Tunnel on your PC, then connect both devices using the HTTPS URL and private pairing key.</p>
+   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start ULTRON with the VYBE module and its existing Cloudflare Tunnel, then enter the same HTTPS URL and private pairing key on both devices.</p>
   </div>
  </details>
  <section class="hero"><div><div class="eyebrow">WELCOME TO YOUR SOUND</div><h1>Music without limits.</h1><p>Your library. Your playlists. Your VYBE.</p><button class="import" id="heroImport">Import your music</button></div><div class="hero-mark">♫</div></section>
@@ -143,7 +143,7 @@ async function removeTrack(id){
  }
  const remote=remoteTracks.find(x=>x.id===id);
  if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the shared PC library for all devices?')){
-  try{await apiRequest("/api/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);render();say("Track deleted from the shared PC library.");}
+  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);render();say("Track deleted from the shared PC library.");}
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
@@ -158,11 +158,11 @@ async function playTrack(id){
  const remote=remoteTracks.find(x=>x.id===id);
  if(!remote){say("Track not found. Sync the library and try again.");return;}
  try{
-  const result=await apiRequest("/api/tracks/"+encodeURIComponent(id)+"/play-token");
+  const result=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
   const base=syncBase();
   if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
   currentId=id;
-  audio.src=base+"/api/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);
+  audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this PC track."));
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from PC";
  }catch(error){say("Cannot reach the PC library: "+error.message);}
@@ -171,7 +171,7 @@ async function downloadRemote(id){
  const remote=remoteTracks.find(x=>x.id===id);if(!remote)return;
  try{
   say("Downloading "+remote.name+" for offline playback…");
-  const token=await apiRequest("/api/tracks/"+encodeURIComponent(id)+"/play-token");
+  const token=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
   const url=syncBase()+"/api/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
   const response=await fetch(url);
   if(!response.ok)throw new Error("Download failed ("+response.status+").");
@@ -184,9 +184,14 @@ async function downloadRemote(id){
 function moveTrack(step){if(!library.length)return;let i=library.findIndex(t=>t.id===currentId);i=(i+step+library.length)%library.length;playTrack(library[i].id);}
 function syncBase(){
  const value=el("syncUrl").value.trim().replace(/\/+$/,"");
- if(!value)throw new Error("Enter your private PC Sync URL.");
- if(!/^https:\/\//i.test(value))throw new Error("Use the HTTPS trycloudflare.com address shown in your Cloudflare Tunnel window, ending in /vybe-api.");
- return value;
+ if(!value)throw new Error("Enter the HTTPS Cloudflare address used by ULTRON.");
+ let parsed;
+ try{parsed=new URL(value);}catch{throw new Error("Enter a valid HTTPS address, for example https://your-name.trycloudflare.com");}
+ if(parsed.protocol!=="https:" && !["localhost","127.0.0.1"].includes(parsed.hostname)){
+  throw new Error("Use the HTTPS Cloudflare address from ULTRON.");
+ }
+ if(parsed.pathname && parsed.pathname!=="/")throw new Error("Enter only the base Cloudflare address, without /api/vybe.");
+ return parsed.origin;
 }
 function hasSyncConfig(){return Boolean(el("syncUrl").value.trim()&&el("syncKey").value.trim());}
 async function apiRequest(path,options={}){
@@ -204,18 +209,18 @@ async function uploadLocalTrack(track){
  data.append("file",track.blob,track.filename||track.name+".mp3");
  data.append("name",track.name);
  data.append("artist",track.artist||"Local audio");
- const result=await apiRequest("/api/tracks",{method:"POST",body:data});
+ const result=await apiRequest("/api/vybe/tracks",{method:"POST",body:data});
  track.cloudId=result.track.id;
  await dbRequest("readwrite",s=>s.put(track));
 }
 async function fetchRemoteTracks(){
- const result=await apiRequest("/api/tracks");
+ const result=await apiRequest("/api/vybe/tracks");
  remoteTracks=Array.isArray(result.tracks)?result.tracks:[];
  render();
 }
 async function syncAll(){
- if(!hasSyncConfig())throw new Error("Enter both the PC Sync URL and pairing key.");
- const health=await apiRequest("/api/health");
+ if(!hasSyncConfig())throw new Error("Enter both the ULTRON Cloudflare URL and pairing key.");
+ const health=await apiRequest("/api/vybe/health");
  if(!health.ok)throw new Error("The PC server did not confirm its connection.");
  let uploaded=0;
  for(const track of library){if(track.blob&&!track.cloudId){await uploadLocalTrack(track);uploaded++;}}
