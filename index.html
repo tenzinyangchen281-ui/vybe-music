@@ -15,7 +15,7 @@
 <style>
 :root{color-scheme:dark;--bg:#09080d;--panel:#14121b;--panel2:#1d1926;--line:#302a3a;--muted:#a59aae;--text:#f7f2ff;--purple:#bd8cff;--purple2:#8b55d7}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#302044 0,transparent 42%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
-button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh;padding-bottom:112px}.sidebar{width:218px;background:#100e16;border-right:1px solid var(--line);padding:28px 17px;flex-shrink:0}.logo{font-size:29px;font-weight:900;letter-spacing:4px;color:var(--purple);margin:3px 8px 42px}.section{font-size:10px;letter-spacing:2px;color:#877e91;margin:26px 10px 10px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#c9c1d4;border:0;padding:13px 11px;border-radius:10px;margin:4px 0}.nav.active,.nav:hover{background:#292333;color:white}.import{background:linear-gradient(120deg,#d4b3ff,#a66cff);color:#160d22;border:0;border-radius:30px;padding:13px 19px;font-weight:750;margin-top:22px}.main{flex:1;padding:28px 32px;min-width:0;max-width:1250px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:28px}.search{width:min(440px,70%);padding:14px 18px;border-radius:30px;background:#15131b;border:1px solid #38313f;color:white;outline:none}.search:focus{border-color:var(--purple)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
+button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh;padding-bottom:112px}.sidebar{width:218px;background:#100e16;border-right:1px solid var(--line);padding:28px 17px;flex-shrink:0}.logo{font-size:29px;font-weight:900;letter-spacing:4px;color:var(--purple);margin:3px 8px 42px}.section{font-size:10px;letter-spacing:2px;color:#877e91;margin:26px 10px 10px}.nav{display:block;width:100%;text-align:left;background:transparent;color:#c9c1d4;border:0;padding:13px 11px;border-radius:10px;margin:4px 0}.nav.active,.nav:hover{background:#292333;color:white}.import{background:linear-gradient(120deg,#d4b3ff,#a66cff);color:#160d22;border:0;border-radius:30px;padding:13px 19px;font-weight:750;margin-top:22px}.main{flex:1;padding:28px 32px;min-width:0;max-width:1250px;margin:0 auto}.top{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:28px;padding:10px 0;background:linear-gradient(180deg,rgba(9,8,13,.98) 72%,rgba(9,8,13,0));backdrop-filter:blur(10px)}.search{width:min(440px,70%);padding:14px 18px;border-radius:30px;background:#15131b;border:1px solid #38313f;color:white;outline:none}.search:focus{border-color:var(--purple)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
 .sync-panel{background:rgba(20,18,27,.95);border:1px solid #393140;border-radius:14px;margin:0 0 22px;padding:13px 16px}
 .sync-panel summary{cursor:pointer;font-size:13px;font-weight:700;color:#e6d7f8;list-style:none}
 .sync-panel summary::-webkit-details-marker{display:none}
@@ -29,6 +29,12 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 .sync-connect{background:var(--purple);color:#160d22}
 .sync-secondary{background:#30283b;color:#eee}
 .sync-status{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.operation-progress{display:grid;gap:7px;margin:0 0 18px;padding:11px 13px;background:rgba(20,18,27,.88);border:1px solid #393140;border-radius:12px}
+.operation-progress[hidden]{display:none}
+.operation-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px}
+.operation-progress-meta strong{color:#e8d8ff;font-variant-numeric:tabular-nums}
+.operation-progress-track{height:8px;overflow:hidden;border-radius:20px;background:#30283b}
+.operation-progress-fill{height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#d4b3ff,#9d67ee);transition:width .15s ease}
 .track .download{color:#d8b8ff}
 @media(max-width:720px){.sync-fields{grid-template-columns:1fr}.sync-actions{grid-column:1}.sync-status{grid-column:1}.app{padding-bottom:150px}.sidebar{width:68px;padding:17px 7px}.logo{font-size:14px;letter-spacing:1px;margin:8px 2px 32px}.section{font-size:8px;letter-spacing:0;margin:20px 2px 8px}.nav{font-size:0;text-align:center;padding:14px 4px}.nav .ico{font-size:18px}.sidebar .import{font-size:0;padding:12px;width:100%}.sidebar .import:after{content:"＋";font-size:19px}.main{padding:18px 13px}.top{margin-bottom:18px}.tagline{display:none}.search{width:100%}.hero{padding:22px;min-height:170px}.hero h1{font-size:29px}.hero-mark{font-size:62px;margin-right:0}.player{min-height:135px;flex-wrap:wrap;gap:6px 12px;padding:10px 13px 18px}.now{width:calc(100% - 8px)}.controls{order:3;flex:1;justify-content:flex-start}.progress-wrap{order:2;width:calc(100% - 8px)}.volume{display:none}.track{gap:9px;padding:10px 7px}.track button{padding:6px}}
 
@@ -76,6 +82,10 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
    <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start ULTRON with the VYBE module and its existing Cloudflare Tunnel, then enter the same HTTPS URL and private pairing key on both devices.</p>
   </div>
  </details>
+ <div class="operation-progress" id="operationProgress" hidden>
+  <div class="operation-progress-meta"><span id="operationProgressLabel">Ready</span><strong id="operationProgressPercent">0%</strong></div>
+  <div class="operation-progress-track" id="operationProgressTrack" role="progressbar" aria-label="Music transfer progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="operation-progress-fill" id="operationProgressFill"></div></div>
+ </div>
  <section class="hero"><div><div class="eyebrow">WELCOME TO YOUR SOUND</div><h1>Music without limits.</h1><p>Your library. Your playlists. Your VYBE.</p><button class="import" id="heroImport">Import your music</button></div><div class="hero-mark">♫</div></section>
  <div class="heading"><h2 id="viewTitle">Your library</h2><span class="count" id="count">Loading…</span></div>
  <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -93,13 +103,22 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 <script>
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
-let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null;
+let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null, playbackQueueIds=[];
 const REMOTE_FAV_KEY="vybe-remote-favourites";
 function remoteFavourites(){try{return new Set(JSON.parse(localStorage.getItem(REMOTE_FAV_KEY)||"[]"));}catch{return new Set();}}
 function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stringify([...set]));}
 const audio=document.getElementById("audio");
 const el=id=>document.getElementById(id);
 function say(message){el("status").textContent=message;}
+function setOperationProgress(label,percent=0,visible=true){
+ const panel=el("operationProgress");if(!panel)return;
+ const safe=Math.max(0,Math.min(100,Number(percent)||0));
+ panel.hidden=!visible;
+ el("operationProgressLabel").textContent=label;
+ el("operationProgressPercent").textContent=Math.round(safe)+"%";
+ el("operationProgressFill").style.width=safe+"%";
+ el("operationProgressTrack").setAttribute("aria-valuenow",String(Math.round(safe)));
+}
 function openDB(){
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open(DB_NAME,DB_VERSION);
@@ -155,7 +174,7 @@ function renderTrackRow(track,playlistContext){
  const artist=document.createElement("small");
  artist.textContent=(track.artist||"Local audio")+(track.remoteOnly?" · PC library":track.cloudId?" · Synced":"");
  info.append(name,artist);
- row.append(cover,info,button("▶","",()=>playTrack(track.id)));
+ row.append(cover,info,button("▶","",()=>playTrack(track.id,(playlistContext?playlistTracks(playlistContext):queueTracksForCurrentView()).map(item=>item.id))));
  const fav=button(track.favorite?"♥":"♡",track.favorite?"heart":"",()=>toggleFavorite(track.id));
  fav.setAttribute("aria-label","Toggle favourite");row.append(fav);
  if(track.remoteOnly)row.append(button("↓","download",()=>downloadRemote(track.id)));
@@ -182,6 +201,13 @@ function renderTrackRow(track,playlistContext){
  }
  row.append(button("⋯","",()=>removeTrack(track.id)));
  return row;
+}
+function queueTracksForCurrentView(){
+ let items=allTracks();
+ const query=el("search").value.trim().toLowerCase();
+ if(query)items=items.filter(t=>(t.name+" "+(t.artist||"")).toLowerCase().includes(query));
+ if(view==="Favourites")items=items.filter(t=>t.favorite);
+ return items;
 }
 function renderPlaylistPage(root){
  const form=document.createElement("form");form.className="create-playlist";
@@ -301,12 +327,15 @@ async function importFiles(files){
  }
  await refresh();
  if(added && hasSyncConfig()){
-  let sent=0;
-  for(const track of imported){try{await uploadLocalTrack(track);sent++;}catch(error){console.warn(error);}}
-  await fetchRemoteTracks();
-  await syncPlaylists();
-  say(sent===added?added+" track(s) saved and synced to your PC library.":sent+" of "+added+" track(s) synced. The rest remain on this device.");
- }else say(added?added+" track(s) saved on this device. Connect PC Sync to share them.":"No supported audio files selected.");
+  const result=await uploadTracksWithProgress(imported,"Import");
+  try{await fetchRemoteTracks();await syncPlaylists();}
+  catch(error){say("Saved locally; shared-library refresh failed: "+error.message);setOperationProgress("Upload finished; refresh failed: "+error.message,100);return;}
+  say(result.failed.length
+   ? added+" track(s) saved locally · "+result.uploaded+" synced · "+result.failed.length+" failed."
+   : added+" track(s) saved and synced to your PC library.");
+ }else{
+  say(added?added+" track(s) saved on this device. Connect PC Sync to share them.":"No supported audio files selected.");
+ }
 }
 async function toggleFavorite(id){
  const local=library.find(x=>x.id===id);
@@ -335,7 +364,8 @@ async function removeTrack(id){
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
-async function playTrack(id){
+async function playTrack(id,queueIds=null){
+ if(Array.isArray(queueIds))playbackQueueIds=queueIds.slice();
  const local=library.find(x=>x.id===id);
  if(local){
   if(currentURL)URL.revokeObjectURL(currentURL);
@@ -355,21 +385,57 @@ async function playTrack(id){
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from PC";
  }catch(error){say("Cannot reach the PC library: "+error.message);}
 }
+function downloadAudioRequest(url,onProgress){
+ return new Promise((resolve,reject)=>{
+  const request=new XMLHttpRequest();
+  request.open("GET",url);
+  request.responseType="blob";
+  request.onprogress=event=>{
+   if(event.lengthComputable&&typeof onProgress==="function")onProgress(event.loaded,event.total);
+  };
+  request.onload=()=>{
+   if(request.status<200||request.status>=300){reject(new Error("Download failed ("+request.status+")."));return;}
+   resolve(request.response);
+  };
+  request.onerror=()=>reject(new Error("Network error while downloading. Check the Cloudflare tunnel."));
+  request.onabort=()=>reject(new Error("Download was cancelled."));
+  request.send();
+ });
+}
 async function downloadRemote(id){
  const remote=remoteTracks.find(x=>x.id===id);if(!remote)return;
  try{
-  say("Downloading "+remote.name+" for offline playback…");
+  say("Preparing offline download: "+remote.name);
+  setOperationProgress("Preparing download · "+remote.name,0);
   const token=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
   const url=syncBase()+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
-  const response=await fetch(url);
-  if(!response.ok)throw new Error("Download failed ("+response.status+").");
-  const blob=await response.blob();
+  const blob=await downloadAudioRequest(url,(loaded,total)=>{
+   const percent=total>0?(loaded/total)*100:0;
+   const label="Downloading · "+remote.name;
+   setOperationProgress(label,percent);
+   say(label+(total>0?" · "+Math.round(percent)+"%":""));
+  });
   const ext=({ "audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac","audio/wav":".wav","audio/ogg":".ogg","audio/flac":".flac"})[blob.type]||".mp3";
   const local={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),cloudId:id,name:remote.name,filename:remote.name+ext,artist:remote.artist||"Local audio",blob,favorite:false,addedAt:Date.now()};
-  await dbRequest("readwrite",s=>s.put(local));await refresh();say(remote.name+" is saved on this device for offline playback.");
- }catch(error){say("Offline download failed: "+error.message);}
+  setOperationProgress("Saving offline copy · "+remote.name,98);
+  await dbRequest("readwrite",s=>s.put(local));await refresh();
+  setOperationProgress("Downloaded for offline playback · "+remote.name,100);
+  say(remote.name+" is saved on this device for offline playback.");
+ }catch(error){say("Offline download failed: "+error.message);setOperationProgress("Download failed: "+error.message,0);}
 }
-function moveTrack(step){let tracks=allTracks();if(view==="PlaylistDetail"){const playlist=playlists.find(p=>p.id===currentPlaylistId);if(playlist)tracks=playlistTracks(playlist);}if(!tracks.length)return;let i=tracks.findIndex(t=>t.id===currentId);if(i<0)i=step>0?-1:0;i=(i+step+tracks.length)%tracks.length;playTrack(tracks[i].id);}
+function moveTrack(step){
+ const available=allTracks();
+ let tracks=playbackQueueIds.length
+  ?playbackQueueIds.map(key=>available.find(track=>track.id===key||track.cloudId===key)).filter(Boolean)
+  :queueTracksForCurrentView();
+ if(!tracks.length)return;
+ if(tracks.length===1){say("Only one track in this queue.");return;}
+ let index=tracks.findIndex(track=>track.id===currentId||track.cloudId===currentId);
+ if(index<0)index=step>0?-1:0;
+ const next=tracks[(index+step+tracks.length)%tracks.length];
+ if(!next)return;
+ return playTrack(next.id);
+}
 function syncBase(){
  const value=el("syncUrl").value.trim().replace(/\/+$/,"");
  if(!value)throw new Error("Enter the HTTPS Cloudflare address used by ULTRON.");
@@ -391,17 +457,67 @@ async function apiRequest(path,options={}){
  if(!response.ok){let detail="Request failed ("+response.status+").";try{const body=await response.json();if(body.detail)detail=body.detail;}catch{}throw new Error(detail);}
  return response.status===204?null:response.json();
 }
-async function uploadLocalTrack(track){
- if(!track.blob||track.cloudId)return;
+function uploadTrackRequest(data,onProgress){
+ return new Promise((resolve,reject)=>{
+  const request=new XMLHttpRequest();
+  request.open("POST",syncBase()+"/api/vybe/tracks");
+  request.setRequestHeader("Authorization","Bearer "+el("syncKey").value.trim());
+  request.upload.onprogress=event=>{
+   if(event.lengthComputable&&typeof onProgress==="function")onProgress(event.loaded,event.total);
+  };
+  request.onload=()=>{
+   let payload={};try{payload=JSON.parse(request.responseText||"{}");}catch{}
+   if(request.status<200||request.status>=300){reject(new Error(payload.detail||"Upload failed ("+request.status+")."));return;}
+   resolve(payload);
+  };
+  request.onerror=()=>reject(new Error("Network error while uploading. Check the Cloudflare tunnel."));
+  request.onabort=()=>reject(new Error("Upload was cancelled."));
+  request.send(data);
+ });
+}
+async function uploadLocalTrack(track,onProgress=null){
+ if(!track.blob||track.cloudId)return false;
  const data=new FormData();
  data.append("file",track.blob,track.filename||track.name+".mp3");
  data.append("name",track.name);
  data.append("artist",track.artist||"Local audio");
- const result=await apiRequest("/api/vybe/tracks",{method:"POST",body:data});
+ const result=await uploadTrackRequest(data,onProgress);
+ if(!result.track||!result.track.id)throw new Error("ULTRON returned an invalid upload response.");
  track.cloudId=result.track.id;
  await dbRequest("readwrite",s=>s.put(track));
  const current=library.find(item=>item.id===track.id);
  if(current)current.cloudId=track.cloudId;
+ return true;
+}
+async function uploadTracksWithProgress(tracks,context="Sync"){
+ const pending=tracks.filter(track=>track.blob&&!track.cloudId);
+ let uploaded=0;const failed=[];
+ if(!pending.length){
+  setOperationProgress("No pending uploads · checking shared library…",85);
+  return {uploaded,failed,attempted:0};
+ }
+ for(let index=0;index<pending.length;index++){
+  const track=pending[index];
+  const prefix=context==="Import"?"Importing":"Uploading";
+  const update=(loaded=0,total=1)=>{
+   const fraction=total>0?Math.max(0,Math.min(1,loaded/total)):0;
+   const percent=((index+fraction)/pending.length)*100;
+   const label=prefix+" "+(index+1)+" of "+pending.length+" · "+track.name;
+   setOperationProgress(label,percent);
+   say(label);
+  };
+  update();
+  try{
+   await uploadLocalTrack(track,(loaded,total)=>update(loaded,total));
+   uploaded++;
+  }catch(error){
+   failed.push({name:track.name,message:error.message});
+   console.warn("VYBE upload failed:",track.name,error);
+  }
+  const donePercent=((index+1)/pending.length)*100;
+  setOperationProgress(prefix+" "+(index+1)+" of "+pending.length+" complete",donePercent);
+ }
+ return {uploaded,failed,attempted:pending.length};
 }
 async function fetchRemoteTracks(){
  const result=await apiRequest("/api/vybe/tracks");
@@ -453,18 +569,32 @@ async function syncPlaylists(){
  }
  await refresh();
 }
+let syncInProgress=false;
 async function syncAll(){
  if(!hasSyncConfig())throw new Error("Enter both the ULTRON Cloudflare URL and pairing key.");
- const health=await apiRequest("/api/vybe/health");
- if(!health.ok)throw new Error("The PC server did not confirm its connection.");
- let uploaded=0;
- for(const track of library){if(track.blob&&!track.cloudId){await uploadLocalTrack(track);uploaded++;}}
- await fetchRemoteTracks();
- await syncPlaylists();
- const linked=new Set(library.map(t=>t.cloudId).filter(Boolean));
- const newOnPC=remoteTracks.filter(t=>!linked.has(t.id)).length;
- say("Connected to your PC · "+remoteTracks.length+" shared tracks · "+uploaded+" uploaded from this device.");
- el("syncStatus").textContent="Connected · "+remoteTracks.length+" shared tracks. This device's new imports will sync to the PC while connected.";
+ if(syncInProgress){say("A sync is already running.");return;}
+ syncInProgress=true;
+ el("connectSync").disabled=true;el("syncNow").disabled=true;
+ try{
+  setOperationProgress("Checking connection to ULTRON…",0);
+  const health=await apiRequest("/api/vybe/health");
+  if(!health.ok)throw new Error("The PC server did not confirm its connection.");
+  const result=await uploadTracksWithProgress(library,"Sync");
+  setOperationProgress("Refreshing shared library and playlists…",96);
+  await fetchRemoteTracks();
+  await syncPlaylists();
+  const failureText=result.failed.length?" · "+result.failed.length+" failed":"";
+  const uploadedText=result.uploaded+" uploaded from this device";
+  say("Connected to your PC · "+remoteTracks.length+" shared tracks · "+uploadedText+failureText+".");
+  el("syncStatus").textContent="Connected · "+remoteTracks.length+" shared tracks"+(result.failed.length?" · "+result.failed.length+" uploads failed":" · all pending uploads complete")+".";
+  setOperationProgress("Sync complete · "+remoteTracks.length+" shared tracks"+failureText,100);
+ }catch(error){
+  setOperationProgress("Sync failed · "+error.message,0);
+  throw error;
+ }finally{
+  syncInProgress=false;
+  el("connectSync").disabled=false;el("syncNow").disabled=false;
+ }
 }
 async function connectSync(){
  try{
