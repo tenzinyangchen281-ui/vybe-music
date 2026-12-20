@@ -19,7 +19,9 @@ button,input{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100
 body.explore-mode .sync-panel,body.explore-mode #operationProgress,body.explore-mode .hero{display:none!important}
 body.explore-mode .main{padding-top:12px}
 body.explore-mode .heading{margin-top:8px}
-body.explore-mode #tracks{min-height:180px}.search{width:min(440px,70%);padding:14px 18px;border-radius:30px;background:#15131b;border:1px solid #38313f;color:white;outline:none}.search:focus{border-color:var(--purple)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
+body.explore-mode #tracks{min-height:180px}
+.sync-panel[hidden],.hero[hidden],#operationProgress[hidden]{display:none!important}
+body.explore-mode #status{display:none!important}.search{width:min(440px,70%);padding:14px 18px;border-radius:30px;background:#15131b;border:1px solid #38313f;color:white;outline:none}.search:focus{border-color:var(--purple)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
 .sync-panel{background:rgba(20,18,27,.95);border:1px solid #393140;border-radius:14px;margin:0 0 22px;padding:13px 16px}
 .sync-panel summary{cursor:pointer;font-size:13px;font-weight:700;color:#e6d7f8;list-style:none}
 .sync-panel summary::-webkit-details-marker{display:none}
@@ -67,6 +69,20 @@ body.explore-mode #tracks{min-height:180px}.search{width:min(440px,70%);padding:
 .online-track .download{color:#d8b8ff}
 @media(max-width:720px){.create-playlist{flex-direction:column}.playlist-grid{grid-template-columns:1fr}.playlist-picker{max-width:105px}.track .remove-playlist-track{font-size:10px;padding:6px}.online-track{gap:7px}.online-track .online-cover{width:38px;height:38px}.online-track button{font-size:15px;padding:5px}.online-track .source-link{font-size:10px}}
 
+.explore-intro{margin:4px 0 18px}
+.explore-intro h3{font-size:clamp(20px,3vw,26px);margin:0 0 7px}
+.explore-intro p,.provider-footnote{color:var(--muted);font-size:13px;line-height:1.55}
+.provider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.provider-card{display:flex;align-items:center;gap:12px;min-width:0;background:linear-gradient(145deg,#211a2d,#14121b);border:1px solid #3b3049;border-radius:15px;padding:14px}
+.provider-mark{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;border-radius:12px;background:#39284c;color:#ead8ff;font-weight:850;font-size:16px}
+.provider-details{flex:1;min-width:0}
+.provider-details strong{display:block;font-size:14px}
+.provider-details p{font-size:11px;color:var(--muted);line-height:1.4;margin:4px 0 0}
+.provider-open{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--purple);color:#160d22;text-decoration:none;font-size:11px;font-weight:800;border-radius:22px;padding:9px 11px;white-space:nowrap}
+.search-suggestions{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.suggestion-chip{background:#211a2d;border:1px solid #49385a;border-radius:22px;color:#e8d8ff;padding:8px 13px;font-size:12px}
+.provider-footnote{margin:16px 0 0}
+@media(max-width:720px){.provider-grid{grid-template-columns:1fr}.provider-card{gap:9px;padding:11px}.provider-mark{width:38px;height:38px}.provider-open{font-size:10px;padding:8px 9px}}
 </style>
 </head>
 <body>
@@ -116,8 +132,13 @@ body.explore-mode #tracks{min-height:180px}.search{width:min(440px,70%);padding:
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
 let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null, playbackQueueIds=[];
-let onlineResults=[], onlinePlaybackQueue=[], onlineSearchTimer=null, onlineSearchSequence=0, onlineLoading=false;
-const AUDIUS_API="https://api.audius.co/v1";
+const ONLINE_PROVIDERS=[
+ {id:"youtube-music",name:"YouTube Music",description:"Search songs, albums and music videos.",url:q=>"https://music.youtube.com/search?q="+encodeURIComponent(q),mark:"YT"},
+ {id:"apple-music",name:"Apple Music",description:"Search the Apple Music catalogue and play with your account.",url:q=>"https://music.apple.com/search?term="+encodeURIComponent(q),mark:"♫"},
+ {id:"spotify",name:"Spotify",description:"Open official Spotify search and playback.",url:q=>"https://open.spotify.com/search/"+encodeURIComponent(q),mark:"S"},
+ {id:"soundcloud",name:"SoundCloud",description:"Discover independent artists, remixes and DJ sets.",url:q=>"https://soundcloud.com/search?q="+encodeURIComponent(q),mark:"SC"},
+ {id:"deezer",name:"Deezer",description:"Search the Deezer catalogue and listen on Deezer.",url:q=>"https://www.deezer.com/search/"+encodeURIComponent(q),mark:"D"}
+];
 const REMOTE_FAV_KEY="vybe-remote-favourites";
 function remoteFavourites(){try{return new Set(JSON.parse(localStorage.getItem(REMOTE_FAV_KEY)||"[]"));}catch{return new Set();}}
 function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stringify([...set]));}
@@ -127,7 +148,8 @@ function say(message){el("status").textContent=message;}
 function setOperationProgress(label,percent=0,visible=true){
  const panel=el("operationProgress");if(!panel)return;
  const safe=Math.max(0,Math.min(100,Number(percent)||0));
- panel.hidden=!visible;
+ panel.dataset.visible=visible?"true":"false";
+ panel.hidden=!visible || view==="Explore";
  el("operationProgressLabel").textContent=label;
  el("operationProgressPercent").textContent=Math.round(safe)+"%";
  el("operationProgressFill").style.width=safe+"%";
@@ -186,7 +208,7 @@ function renderTrackRow(track,playlistContext){
  const info=document.createElement("div");info.className="info";
  const name=document.createElement("strong");name.textContent=track.name;
  const artist=document.createElement("small");
- artist.textContent=(track.artist||"Local audio")+(track.source==="audius"?" · Audius · Offline":track.remoteOnly?" · PC library":track.cloudId?" · Synced":"");
+ artist.textContent=(track.artist||"Local audio")+(track.source==="audius"?" · Saved offline copy":track.remoteOnly?" · PC library":track.cloudId?" · Synced":"");
  info.append(name,artist);
  row.append(cover,info,button("▶","",()=>playTrack(track.id,(playlistContext?playlistTracks(playlistContext):queueTracksForCurrentView()).map(item=>item.id))));
  const fav=button(track.favorite?"♥":"♡",track.favorite?"heart":"",()=>toggleFavorite(track.id));
@@ -253,8 +275,12 @@ function renderPlaylistPage(root){
 }
 function render(){
  const query=el("search").value.trim().toLowerCase();
- document.body.classList.toggle("explore-mode",view==="Explore");
- if(view!=="Explore")el("search").placeholder="⌕  Search your songs...";
+ const isExplore=view==="Explore";
+ document.body.classList.toggle("explore-mode",isExplore);
+ el("syncPanel").hidden=isExplore;
+ el("operationProgress").hidden=isExplore||el("operationProgress").dataset.visible!=="true";
+ document.querySelector(".hero").hidden=isExplore;
+ el("search").placeholder=isExplore?"Search across music services…":"⌕  Search your songs...";
  const root=el("tracks");root.replaceChildren();
  if(view==="Explore"){renderExplorePage(root);return;}
  if(view==="Playlists"){
@@ -288,116 +314,58 @@ function render(){
  }
  for(const track of items)root.append(renderTrackRow(track,null));
 }
-function renderOnlineTrackRow(track){
- const row=document.createElement("div");row.className="track online-track";
- const cover=document.createElement("img");cover.className="online-cover";cover.alt="";
- const artwork=track.artwork&& (track.artwork._150x150||track.artwork._480x480||track.artwork._1000x1000);
- if(artwork)cover.src=artwork;else{cover.src="";cover.style.display="none";}
- const info=document.createElement("div");info.className="online-meta";
- const title=document.createElement("strong");title.textContent=track.title||"Untitled track";
- const artist=document.createElement("small");artist.textContent=(track.user&&track.user.name?track.user.name:"Independent artist")+" · Audius";
- info.append(title,artist);
- row.append(cover,info);
- const queue=onlineResults.map(item=>"audius:"+item.id);
- row.append(button("▶","",()=>playTrack("audius:"+track.id,queue)));
- if(track.downloadable===true || track.isDownloadable===true){
-  row.append(button("↓","download",()=>downloadAudiusTrack(track)));
- }else{
-  const source=document.createElement("a");source.className="source-link";source.textContent="Source";source.href=track.permalink||"https://audius.co";source.target="_blank";source.rel="noopener noreferrer";row.append(source);
- }
- return row;
+function providerAnchor(provider,query){
+ const link=document.createElement("a");
+ link.className="provider-open";
+ link.href=provider.url(query);
+ link.target="_blank";
+ link.rel="noopener noreferrer";
+ link.textContent="Open "+provider.name+" ↗";
+ return link;
 }
 function renderExplorePage(root){
+ const query=el("search").value.trim();
  el("viewTitle").textContent="Explore Online";
- el("count").textContent=onlineLoading?"Searching…":onlineResults.length+" online tracks";
- el("search").placeholder="Search online songs, artists or genres…";
- const note=document.createElement("div");note.className="status";
- note.textContent="Online catalogue · Stream without downloading. Save offline when the creator allows it.";
- root.append(note);
- if(onlineLoading && !onlineResults.length){
-  const loading=document.createElement("div");loading.className="empty";loading.textContent="Searching online music…";root.append(loading);return;
- }
- if(!onlineResults.length){
-  const empty=document.createElement("div");empty.className="empty";
-  empty.textContent=el("search").value.trim()?"No online tracks found. Try another artist or song.":"Search above for a song, artist or genre to explore online music.";
-  root.append(empty);return;
- }
- for(const track of onlineResults)root.append(renderOnlineTrackRow(track));
-}
-async function searchAudius(query=""){
- const sequence=++onlineSearchSequence;
- onlineLoading=true;render();
- try{
-  const endpoint=query.trim()?"/tracks/search":"/tracks/trending";
-  const url=new URL(AUDIUS_API+endpoint);
-  if(query.trim())url.searchParams.set("query",query.trim());
-  else url.searchParams.set("time","week");
-  url.searchParams.set("limit","30");
-  const response=await fetch(url.toString(),{headers:{Accept:"application/json"}});
-  if(!response.ok)throw new Error("Online catalogue request failed ("+response.status+").");
-  const payload=await response.json();
-  if(sequence!==onlineSearchSequence)return;
-  onlineResults=Array.isArray(payload.data)?payload.data.filter(track=>track&&track.id&&track.isStreamable!=="false"):[]; 
-  onlineLoading=false;render();
-  if(!onlineResults.length)say("No online tracks returned. Try a different search.");
-  else say("Found "+onlineResults.length+" online tracks on Audius.");
- }catch(error){
-  if(sequence!==onlineSearchSequence)return;
-  onlineLoading=false;onlineResults=[];render();
-  say("Online music search unavailable: "+error.message);
- }
-}
-function scheduleAudiusSearch(query){
- if(onlineSearchTimer)clearTimeout(onlineSearchTimer);
- onlineSearchTimer=setTimeout(()=>searchAudius(query),350);
-}
-async function playAudiusTrack(track){
- if(!track || !track.id)return;
- try{
-  if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
-  audio.pause();
-  currentId="audius:"+track.id;
-  audio.src=AUDIUS_API+"/tracks/"+encodeURIComponent(track.id)+"/stream";
-  el("progress").value=0;
-  el("nowTitle").textContent=track.title||"Untitled track";
-  el("nowArtist").textContent=(track.user&&track.user.name?track.user.name:"Independent artist")+" · Streaming online via Audius";
-  await audio.play();
-  el("toggle").textContent="Ⅱ";
- }catch(error){
-  say("Online playback failed: "+error.message);
-  el("toggle").textContent="▶";
- }
-}
-async function downloadAudiusTrack(track){
- if(!(track.downloadable===true||track.isDownloadable===true)){
-  say("This creator has not enabled offline downloads for this track.");return;
- }
- try{
-  say("Preparing offline download · "+(track.title||"track"));
-  setOperationProgress("Downloading from Audius · "+(track.title||"track"),0);
-  const url=AUDIUS_API+"/tracks/"+encodeURIComponent(track.id)+"/download";
-  const blob=await downloadAudioRequest(url,(loaded,total)=>{
-   const percent=total>0?loaded/total*100:0;
-   setOperationProgress("Downloading · "+(track.title||"track"),percent);
-   say("Downloading online track · "+Math.round(percent)+"%");
+ el("count").textContent=ONLINE_PROVIDERS.length+" services";
+ el("search").placeholder="Search across music services…";
+ const intro=document.createElement("div");
+ intro.className="explore-intro";
+ const heading=document.createElement("h3");
+ heading.textContent=query?'Search "'+query+'" online':'Explore music online';
+ const copy=document.createElement("p");
+ copy.textContent="Choose a music service to search and listen on its official website or app. VYBE keeps your personal and shared offline library here.";
+ intro.append(heading,copy);
+ root.append(intro);
+ if(!query){
+  const suggestions=document.createElement("div");suggestions.className="search-suggestions";
+  ["Taylor Swift","Afrobeats","K-pop","Jazz","Lo-fi"].forEach(term=>{
+   const chip=button(term,"suggestion-chip",()=>{
+    el("search").value=term;
+    render();
+   });
+   suggestions.append(chip);
   });
-  const ext=({ "audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac","audio/wav":".wav","audio/ogg":".ogg","audio/flac":".flac"})[blob.type]||".mp3";
-  const local={
-   id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),
-   source:"audius",audiusId:track.id,name:track.title||"Untitled track",
-   filename:(track.title||"Audius track")+ext,
-   artist:track.user&&track.user.name?track.user.name:"Independent artist",
-   artwork:track.artwork&& (track.artwork._480x480||track.artwork._150x150)||"",
-   blob,favorite:false,addedAt:Date.now()
-  };
-  await dbRequest("readwrite",store=>store.put(local));
-  await refresh();
-  setOperationProgress("Saved offline · "+local.name,100);
-  say(local.name+" is saved on this device for offline playback.");
- }catch(error){
-  setOperationProgress("Offline download failed · "+error.message,0);
-  say("Offline download failed: "+error.message);
+  root.append(suggestions);
+  const hint=document.createElement("div");hint.className="empty";
+  hint.textContent="Type a song, artist or album above. VYBE will open your search in the music service you choose.";
+  root.append(hint);
+ }else{
+  const grid=document.createElement("div");grid.className="provider-grid";
+  for(const provider of ONLINE_PROVIDERS){
+   const card=document.createElement("article");card.className="provider-card";
+   const mark=document.createElement("div");mark.className="provider-mark";mark.textContent=provider.mark;
+   const details=document.createElement("div");details.className="provider-details";
+   const title=document.createElement("strong");title.textContent=provider.name;
+   const description=document.createElement("p");description.textContent=provider.description;
+   details.append(title,description);
+   card.append(mark,details,providerAnchor(provider,query));
+   grid.append(card);
+  }
+  root.append(grid);
  }
+ const note=document.createElement("p");note.className="provider-footnote";
+ note.textContent="Online playback and provider-managed offline downloads stay with each music service. In VYBE, offline playback is for your own files and music you are authorised to store.";
+ root.append(note);
 }
 function newPlaylistId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes).map(v=>v.toString(16).padStart(2,"0")).join("");}
 async function createPlaylist(name){
@@ -493,17 +461,7 @@ async function removeTrack(id){
  }
 }
 async function playTrack(id,queueIds=null){
- if(Array.isArray(queueIds)){
-  playbackQueueIds=queueIds.slice();
-  if(playbackQueueIds.length&&playbackQueueIds[0].startsWith("audius:")){
-   onlinePlaybackQueue=playbackQueueIds.map(key=>onlineResults.find(track=>"audius:"+track.id===key)).filter(Boolean);
-  }
- }
- if(typeof id==="string"&&id.startsWith("audius:")){
-  const online=onlineResults.find(track=>"audius:"+track.id===id)||onlinePlaybackQueue.find(track=>"audius:"+track.id===id);
-  if(!online){say("That online result is no longer in the queue. Search again.");return;}
-  return playAudiusTrack(online);
- }
+ if(Array.isArray(queueIds))playbackQueueIds=queueIds.slice();
  const local=library.find(x=>x.id===id);
  if(local){
   if(currentURL)URL.revokeObjectURL(currentURL);
@@ -600,13 +558,6 @@ async function downloadAllRemote(){
  }
 }
 function moveTrack(step){
- if(typeof currentId==="string"&&currentId.startsWith("audius:")&&onlinePlaybackQueue.length){
-  if(onlinePlaybackQueue.length===1){say("Only one track in this online queue.");return;}
-  const index=onlinePlaybackQueue.findIndex(track=>"audius:"+track.id===currentId);
-  const next=onlinePlaybackQueue[(Math.max(-1,index)+step+onlinePlaybackQueue.length)%onlinePlaybackQueue.length];
-  if(next)return playAudiusTrack(next);
-  return;
- }
  const available=allTracks();
  let tracks=playbackQueueIds.length
   ?playbackQueueIds.map(key=>available.find(track=>track.id===key||track.cloudId===key)).filter(Boolean)
@@ -814,14 +765,13 @@ el("downloadAll").addEventListener("click",downloadAllRemote);
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
 el("fileInput").addEventListener("change",async e=>{try{await importFiles(Array.from(e.target.files||[]));}catch(err){console.error(err);say("Could not save audio. Check available device storage.");}e.target.value="";});
 el("search").addEventListener("input",()=>{
- if(view==="Explore"){scheduleAudiusSearch(el("search").value);return;}
+ if(view==="Explore"){render();return;}
  if(view!=="Search")setView("Search");else render();
 });
 function setView(next){
  view=next;currentPlaylistId=null;syncActiveNav();
  if(view==="Search"||view==="Explore")el("search").focus();
  render();
- if(view==="Explore")searchAudius(el("search").value.trim());
 }
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
