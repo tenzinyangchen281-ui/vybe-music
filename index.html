@@ -122,13 +122,13 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 .catalog-section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 10px}
 .catalog-section-head h3{font-size:18px;margin:0}
 .catalog-section-head small{color:var(--muted);font-size:11px;text-align:right}
-.catalog-result{display:flex;align-items:center;gap:12px;background:linear-gradient(145deg,#211a2d,#14121b);border:1px solid #3b3049;border-radius:14px;padding:11px;margin:9px 0;min-width:0}
-.catalog-art{width:58px;height:58px;object-fit:cover;border-radius:10px;flex-shrink:0;background:#30243c}
-.catalog-info{flex:1;min-width:0}
-.catalog-info strong{display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
-.catalog-info small{display:block;color:var(--muted);font-size:11px;line-height:1.4;margin-top:4px}
-.catalog-license{display:inline-block;margin-top:5px;color:#cbb6df;font-size:10px}
-.catalog-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.catalog-result{display:grid;grid-template-columns:58px minmax(0,1fr) auto;grid-template-areas:"art info actions";align-items:center;gap:12px;background:linear-gradient(145deg,#211a2d,#14121b);border:1px solid #3b3049;border-radius:14px;padding:11px;margin:9px 0;min-width:0;max-width:100%;box-sizing:border-box}
+.catalog-art{grid-area:art;width:58px;height:58px;object-fit:cover;border-radius:10px;flex-shrink:0;background:#30243c}
+.catalog-info{grid-area:info;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+.catalog-info strong{display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere;word-break:normal}
+.catalog-info small{display:block;color:var(--muted);font-size:11px;line-height:1.4;margin-top:4px;overflow-wrap:anywhere;word-break:normal}
+.catalog-license{display:inline-block;margin-top:5px;color:#cbb6df;font-size:10px;overflow-wrap:anywhere}
+.catalog-actions{grid-area:actions;display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}
 .catalog-play,.catalog-download{border:0;border-radius:22px;padding:9px 12px;font-size:12px;font-weight:750;white-space:nowrap}
 .catalog-play{background:var(--purple);color:#160d22}
 .catalog-download{background:#30283b;color:#eadbff;border:1px solid #574668}
@@ -136,7 +136,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 .apple-preview-credit{font-size:9px;color:#9e93a8;margin-top:4px}
 .catalog-empty{padding:18px;border:1px dashed #49385a;border-radius:13px;color:var(--muted);font-size:13px;line-height:1.5}
 .catalog-footnote{font-size:11px;line-height:1.5;color:var(--muted);margin:14px 0}
-@media(max-width:720px){.catalog-result{gap:8px;padding:9px}.catalog-art{width:48px;height:48px}.catalog-info strong{font-size:12px}.catalog-info small{font-size:10px}.catalog-actions{gap:5px}.catalog-play,.catalog-download{font-size:10px;padding:8px 9px}.apple-store-badge img{height:23px}}
+@media(max-width:720px){.catalog-result{grid-template-columns:48px minmax(0,1fr);grid-template-areas:"art info" ". actions";align-items:start;gap:8px;padding:10px}.catalog-art{width:48px;height:48px}.catalog-info{width:100%;min-width:0}.catalog-info strong{font-size:13px}.catalog-info small{font-size:11px}.catalog-license{font-size:10px}.catalog-actions{grid-column:2;justify-content:flex-start;gap:6px;width:100%;min-width:0;flex-wrap:wrap}.catalog-play,.catalog-download{font-size:11px;padding:8px 10px}.apple-store-badge img{height:23px}}
 </style>
 </head>
 <body>
@@ -572,26 +572,35 @@ function render(){
  }
  for(const track of items)root.append(renderTrackRow(track,null));
 }
-function appleJsonpSearch(query){
- return new Promise((resolve,reject)=>{
-  const callbackName="__vybeAppleSearch_"+Date.now()+"_"+Math.floor(Math.random()*1000000);
-  const script=document.createElement("script");
-  const params=new URLSearchParams({term:query,media:"music",entity:"song",country:"FR",limit:"40",explicit:"No",callback:callbackName});
-  let finished=false,timer;
-  const cleanup=()=>{
-   if(finished)return;finished=true;window.clearTimeout(timer);script.remove();
-   try{delete window[callbackName];}catch{window[callbackName]=undefined;}
-  };
-  timer=window.setTimeout(()=>{cleanup();reject(new Error("Apple song search timed out."));},12000);
-  window[callbackName]=payload=>{
-   cleanup();
-   if(!payload||!Array.isArray(payload.results)){reject(new Error("Apple returned an invalid song list."));return;}
-   resolve(payload.results);
-  };
-  script.onerror=()=>{cleanup();reject(new Error("Apple song catalogue could not be reached."));};
-  script.src="https://itunes.apple.com/search?"+params.toString();
-  document.head.append(script);
+const appleSearchCache=new Map();
+let lastAppleRequestAt=0;
+async function appleJsonpSearch(query){
+ const clean=String(query||"").trim();
+ const cacheKey=clean.toLocaleLowerCase();
+ if(appleSearchCache.has(cacheKey))return appleSearchCache.get(cacheKey);
+ const minInterval=3200;
+ const waitFor=Math.max(0,minInterval-(Date.now()-lastAppleRequestAt));
+ if(waitFor)await new Promise(resolve=>window.setTimeout(resolve,waitFor));
+ const params=new URLSearchParams({
+  term:clean,media:"music",entity:"song",country:"FR",limit:"35",explicit:"No"
  });
+ const requestUrl="https://itunes.apple.com/search?"+params.toString();
+ let response;
+ try{
+  lastAppleRequestAt=Date.now();
+  response=await fetch(requestUrl,{method:"GET",mode:"cors",credentials:"omit",headers:{Accept:"application/json"}});
+ }catch(error){
+  throw new Error("Apple's song catalogue could not be reached from this browser. Check the connection or try again.");
+ }
+ if(response.status===429)throw new Error("Apple search is temporarily rate-limited. Wait a little and try again.");
+ if(!response.ok)throw new Error("Apple search returned HTTP "+response.status+".");
+ let payload;
+ try{payload=await response.json();}
+ catch{throw new Error("Apple returned an unreadable song list.");}
+ if(payload.errorMessage)throw new Error(payload.errorMessage);
+ const results=Array.isArray(payload.results)?payload.results.filter(track=>track&&track.trackId&&track.trackName):[];
+ appleSearchCache.set(cacheKey,results);
+ return results;
 }
 async function openverseSearch(query){
  const url=new URL(OPENVERSE_API);
@@ -611,7 +620,7 @@ function scheduleCatalogSearch(query){
  }
  appleResults=[];openverseResults=[];catalogLoading=true;appleSearchError="";openverseSearchError="";
  render();
- catalogTimer=window.setTimeout(()=>runCatalogSearch(clean,sequence),420);
+ catalogTimer=window.setTimeout(()=>runCatalogSearch(clean,sequence),900);
 }
 async function runCatalogSearch(query,sequence){
  if(sequence!==catalogSequence)return;
@@ -680,7 +689,8 @@ function openverseResultRow(raw){
 function renderExplorePage(root){
  const query=el("search").value.trim();
  el("viewTitle").textContent="Search Music";
- el("count").textContent=catalogLoading?"Searching…":(appleResults.length+openverseResults.length)+" songs";
+ const totalResults=appleResults.length+openverseResults.length;
+ el("count").textContent=catalogLoading?"Searching…":totalResults+" "+(totalResults===1?"song":"songs");
  el("search").placeholder="Search songs, artists or albums…";
  if(!query){
   const intro=document.createElement("div");intro.className="explore-intro";
