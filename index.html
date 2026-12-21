@@ -118,6 +118,25 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 .suggestion-chip{background:#211a2d;border:1px solid #49385a;border-radius:22px;color:#e8d8ff;padding:8px 13px;font-size:12px}
 .provider-footnote{margin:16px 0 0}
 @media(max-width:720px){.provider-grid{grid-template-columns:1fr}.provider-card{gap:9px;padding:11px}.provider-mark{width:38px;height:38px}.provider-open{font-size:10px;padding:8px 9px}}
+.catalog-section{margin:22px 0 28px}
+.catalog-section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 10px}
+.catalog-section-head h3{font-size:18px;margin:0}
+.catalog-section-head small{color:var(--muted);font-size:11px;text-align:right}
+.catalog-result{display:flex;align-items:center;gap:12px;background:linear-gradient(145deg,#211a2d,#14121b);border:1px solid #3b3049;border-radius:14px;padding:11px;margin:9px 0;min-width:0}
+.catalog-art{width:58px;height:58px;object-fit:cover;border-radius:10px;flex-shrink:0;background:#30243c}
+.catalog-info{flex:1;min-width:0}
+.catalog-info strong{display:block;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.catalog-info small{display:block;color:var(--muted);font-size:11px;line-height:1.4;margin-top:4px}
+.catalog-license{display:inline-block;margin-top:5px;color:#cbb6df;font-size:10px}
+.catalog-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.catalog-play,.catalog-download{border:0;border-radius:22px;padding:9px 12px;font-size:12px;font-weight:750;white-space:nowrap}
+.catalog-play{background:var(--purple);color:#160d22}
+.catalog-download{background:#30283b;color:#eadbff;border:1px solid #574668}
+.apple-store-badge img{height:27px;width:auto;display:block}
+.apple-preview-credit{font-size:9px;color:#9e93a8;margin-top:4px}
+.catalog-empty{padding:18px;border:1px dashed #49385a;border-radius:13px;color:var(--muted);font-size:13px;line-height:1.5}
+.catalog-footnote{font-size:11px;line-height:1.5;color:var(--muted);margin:14px 0}
+@media(max-width:720px){.catalog-result{gap:8px;padding:9px}.catalog-art{width:48px;height:48px}.catalog-info strong{font-size:12px}.catalog-info small{font-size:10px}.catalog-actions{gap:5px}.catalog-play,.catalog-download{font-size:10px;padding:8px 9px}.apple-store-badge img{height:23px}}
 </style>
 </head>
 <body>
@@ -196,13 +215,10 @@ let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId
 let playNextIds=[], queuedTrackIds=[], activeActionTrack=null, activeActionPlaylist=null;
 let videoResumeAudio=false, videoModalTrackId=null;
 const VIDEO_LINKS_KEY="vybe-track-video-links";
-const ONLINE_PROVIDERS=[
- {id:"youtube-music",name:"YouTube Music",description:"Search songs, albums and music videos.",url:q=>"https://music.youtube.com/search?q="+encodeURIComponent(q),mark:"YT"},
- {id:"apple-music",name:"Apple Music",description:"Search the Apple Music catalogue and play with your account.",url:q=>"https://music.apple.com/search?term="+encodeURIComponent(q),mark:"♫"},
- {id:"spotify",name:"Spotify",description:"Open official Spotify search and playback.",url:q=>"https://open.spotify.com/search/"+encodeURIComponent(q),mark:"S"},
- {id:"soundcloud",name:"SoundCloud",description:"Discover independent artists, remixes and DJ sets.",url:q=>"https://soundcloud.com/search?q="+encodeURIComponent(q),mark:"SC"},
- {id:"deezer",name:"Deezer",description:"Search the Deezer catalogue and listen on Deezer.",url:q=>"https://www.deezer.com/search/"+encodeURIComponent(q),mark:"D"}
-];
+let appleResults=[], openverseResults=[], catalogLoading=false, catalogTimer=null, catalogSequence=0;
+let appleSearchError="", openverseSearchError="", activeCatalogPlayback=null;
+const OPENVERSE_API="https://api.openverse.org/v1/audio/";
+const OPENVERSE_DOWNLOAD_LICENSES=new Set(["cc0","pdm","by","by-sa","by-nd","by-nc","by-nc-sa","by-nc-nd"]);
 const REMOTE_FAV_KEY="vybe-remote-favourites";
 function remoteFavourites(){try{return new Set(JSON.parse(localStorage.getItem(REMOTE_FAV_KEY)||"[]"));}catch{return new Set();}}
 function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stringify([...set]));}
@@ -213,7 +229,7 @@ function setOperationProgress(label,percent=0,visible=true){
  const panel=el("operationProgress");if(!panel)return;
  const safe=Math.max(0,Math.min(100,Number(percent)||0));
  panel.dataset.visible=visible?"true":"false";
- panel.hidden=!visible || view==="Explore";
+ panel.hidden=!visible;
  el("operationProgressLabel").textContent=label;
  el("operationProgressPercent").textContent=Math.round(safe)+"%";
  el("operationProgressFill").style.width=safe+"%";
@@ -520,9 +536,9 @@ function render(){
  const isExplore=view==="Explore";
  document.body.classList.toggle("explore-mode",isExplore);
  el("syncPanel").hidden=isExplore;
- el("operationProgress").hidden=isExplore||el("operationProgress").dataset.visible!=="true";
+ el("operationProgress").hidden=el("operationProgress").dataset.visible!=="true";
  document.querySelector(".hero").hidden=isExplore;
- el("search").placeholder=isExplore?"Search across music services…":"⌕  Search your songs...";
+ el("search").placeholder=isExplore?"Search songs, artists or albums…":"⌕  Search your songs...";
  const root=el("tracks");root.replaceChildren();
  if(view==="Explore"){renderExplorePage(root);return;}
  if(view==="Playlists"){
@@ -556,58 +572,199 @@ function render(){
  }
  for(const track of items)root.append(renderTrackRow(track,null));
 }
-function providerAnchor(provider,query){
- const link=document.createElement("a");
- link.className="provider-open";
- link.href=provider.url(query);
- link.target="_blank";
- link.rel="noopener noreferrer";
- link.textContent="Open "+provider.name+" ↗";
- return link;
+function appleJsonpSearch(query){
+ return new Promise((resolve,reject)=>{
+  const callbackName="__vybeAppleSearch_"+Date.now()+"_"+Math.floor(Math.random()*1000000);
+  const script=document.createElement("script");
+  const params=new URLSearchParams({term:query,media:"music",entity:"song",country:"FR",limit:"40",explicit:"No",callback:callbackName});
+  let finished=false,timer;
+  const cleanup=()=>{
+   if(finished)return;finished=true;window.clearTimeout(timer);script.remove();
+   try{delete window[callbackName];}catch{window[callbackName]=undefined;}
+  };
+  timer=window.setTimeout(()=>{cleanup();reject(new Error("Apple song search timed out."));},12000);
+  window[callbackName]=payload=>{
+   cleanup();
+   if(!payload||!Array.isArray(payload.results)){reject(new Error("Apple returned an invalid song list."));return;}
+   resolve(payload.results);
+  };
+  script.onerror=()=>{cleanup();reject(new Error("Apple song catalogue could not be reached."));};
+  script.src="https://itunes.apple.com/search?"+params.toString();
+  document.head.append(script);
+ });
+}
+async function openverseSearch(query){
+ const url=new URL(OPENVERSE_API);
+ url.searchParams.set("q",query);url.searchParams.set("category","music");
+ url.searchParams.set("page_size","20");url.searchParams.set("mature","false");url.searchParams.set("filter_dead","true");
+ const response=await fetch(url.toString(),{headers:{Accept:"application/json"}});
+ if(!response.ok)throw new Error("Open-licensed catalogue returned "+response.status+".");
+ const payload=await response.json();
+ return Array.isArray(payload.results)?payload.results.filter(item=>item&&item.id&&item.url&&item.title):[];
+}
+function scheduleCatalogSearch(query){
+ if(catalogTimer)window.clearTimeout(catalogTimer);
+ const clean=String(query||"").trim(),sequence=++catalogSequence;
+ if(clean.length<2){
+  appleResults=[];openverseResults=[];catalogLoading=false;appleSearchError="";openverseSearchError="";
+  render();return;
+ }
+ appleResults=[];openverseResults=[];catalogLoading=true;appleSearchError="";openverseSearchError="";
+ render();
+ catalogTimer=window.setTimeout(()=>runCatalogSearch(clean,sequence),420);
+}
+async function runCatalogSearch(query,sequence){
+ if(sequence!==catalogSequence)return;
+ const [apple,open]=await Promise.allSettled([appleJsonpSearch(query),openverseSearch(query)]);
+ if(sequence!==catalogSequence)return;
+ if(apple.status==="fulfilled")appleResults=apple.value.filter(track=>track.trackId&&track.trackName);
+ else{appleResults=[];appleSearchError=apple.reason?.message||"Apple catalogue unavailable.";}
+ if(open.status==="fulfilled")openverseResults=open.value;
+ else{openverseResults=[];openverseSearchError=open.reason?.message||"Open-licensed catalogue unavailable.";}
+ catalogLoading=false;render();
+}
+function renderCatalogSection(root,title,caption,items,renderer,emptyText){
+ const section=document.createElement("section");section.className="catalog-section";
+ const head=document.createElement("div");head.className="catalog-section-head";
+ const heading=document.createElement("h3");heading.textContent=title;
+ const count=document.createElement("small");count.textContent=caption||items.length+" tracks";
+ head.append(heading,count);section.append(head);
+ if(items.length){for(const item of items)section.append(renderer(item));}
+ else{const empty=document.createElement("div");empty.className="catalog-empty";empty.textContent=emptyText;section.append(empty);}
+ root.append(section);
+}
+function applePreviewRow(track){
+ const row=document.createElement("article");row.className="catalog-result";
+ const art=document.createElement("img");art.className="catalog-art";art.alt="";
+ art.src=(track.artworkUrl100||"").replace("100x100","300x300");
+ const info=document.createElement("div");info.className="catalog-info";
+ const title=document.createElement("strong");title.textContent=track.trackName||"Untitled";
+ const detail=document.createElement("small");
+ detail.textContent=[track.artistName,track.collectionName,track.releaseDate?String(track.releaseDate).slice(0,4):""].filter(Boolean).join(" · ");
+ info.append(title,detail);
+ const credit=document.createElement("div");credit.className="apple-preview-credit";
+ credit.textContent="30-second preview · Provided courtesy of iTunes";
+ info.append(credit);
+ const actions=document.createElement("div");actions.className="catalog-actions";
+ if(track.previewUrl)actions.append(button("▶ Preview","catalog-play",()=>playApplePreview(track)));
+ if(track.trackViewUrl){
+  const badge=document.createElement("a");badge.className="apple-store-badge";badge.href=track.trackViewUrl;
+  badge.target="_blank";badge.rel="noopener noreferrer";
+  const image=document.createElement("img");image.src="https://tools.applemediaservices.com/api/badges/listen-on-apple-music/black/en-us?size=250x83";
+  image.alt="Listen on Apple Music";badge.append(image);actions.append(badge);
+ }
+ row.append(art,info,actions);return row;
+}
+function isOpenverseDownloadable(track){
+ return OPENVERSE_DOWNLOAD_LICENSES.has(String(track.license||"").toLowerCase());
+}
+function openverseResultRow(raw){
+ const row=document.createElement("article");row.className="catalog-result";
+ const art=document.createElement("img");art.className="catalog-art";art.alt="";art.src=raw.thumbnail||"";
+ const info=document.createElement("div");info.className="catalog-info";
+ const title=document.createElement("strong");title.textContent=raw.title||"Untitled audio";
+ const detail=document.createElement("small");detail.textContent=(raw.creator||"Unknown creator")+" · Openverse";
+ const license=document.createElement("div");license.className="catalog-license";
+ license.textContent="Licence · "+String(raw.license||"details").toUpperCase();
+ info.append(title,detail,license);
+ const actions=document.createElement("div");actions.className="catalog-actions";
+ actions.append(button("▶ Play","catalog-play",()=>playOpenverseResult(raw,openverseResults)));
+ if(isOpenverseDownloadable(raw))actions.append(button("↓ Download","catalog-download",()=>downloadOpenverseTrack(raw)));
+ else{const unavailable=button("🔒 No download","catalog-download",()=>say("This track is not marked as downloadable by its licence."));unavailable.disabled=true;actions.append(unavailable);}
+ if(raw.foreign_landing_url){
+  const source=document.createElement("a");source.className="apple-store-badge";source.href=raw.foreign_landing_url;
+  source.target="_blank";source.rel="noopener noreferrer";source.textContent="Source & licence ↗";actions.append(source);
+ }
+ row.append(art,info,actions);return row;
 }
 function renderExplorePage(root){
  const query=el("search").value.trim();
- el("viewTitle").textContent="Explore Online";
- el("count").textContent=ONLINE_PROVIDERS.length+" services";
- el("search").placeholder="Search across music services…";
- const intro=document.createElement("div");
- intro.className="explore-intro";
- const heading=document.createElement("h3");
- heading.textContent=query?'Search "'+query+'" online':'Explore music online';
- const copy=document.createElement("p");
- copy.textContent="Choose a music service to search and listen on its official website or app. VYBE keeps your personal and shared offline library here.";
- intro.append(heading,copy);
- root.append(intro);
+ el("viewTitle").textContent="Search Music";
+ el("count").textContent=catalogLoading?"Searching…":(appleResults.length+openverseResults.length)+" songs";
+ el("search").placeholder="Search songs, artists or albums…";
  if(!query){
+  const intro=document.createElement("div");intro.className="explore-intro";
+  const heading=document.createElement("h3");heading.textContent="Find your next song";
+  const copy=document.createElement("p");copy.textContent="Search an artist like Taylor Swift to see actual song results. Stream open-licensed music and save it offline when its licence allows.";
+  intro.append(heading,copy);root.append(intro);
   const suggestions=document.createElement("div");suggestions.className="search-suggestions";
-  ["Taylor Swift","Afrobeats","K-pop","Jazz","Lo-fi"].forEach(term=>{
-   const chip=button(term,"suggestion-chip",()=>{
-    el("search").value=term;
-    render();
-   });
-   suggestions.append(chip);
-  });
+  ["Taylor Swift","Adele","The Weeknd","BTS","Daft Punk"].forEach(term=>suggestions.append(button(term,"suggestion-chip",()=>{
+   el("search").value=term;scheduleCatalogSearch(term);
+  })));
   root.append(suggestions);
-  const hint=document.createElement("div");hint.className="empty";
-  hint.textContent="Type a song, artist or album above. VYBE will open your search in the music service you choose.";
-  root.append(hint);
- }else{
-  const grid=document.createElement("div");grid.className="provider-grid";
-  for(const provider of ONLINE_PROVIDERS){
-   const card=document.createElement("article");card.className="provider-card";
-   const mark=document.createElement("div");mark.className="provider-mark";mark.textContent=provider.mark;
-   const details=document.createElement("div");details.className="provider-details";
-   const title=document.createElement("strong");title.textContent=provider.name;
-   const description=document.createElement("p");description.textContent=provider.description;
-   details.append(title,description);
-   card.append(mark,details,providerAnchor(provider,query));
-   grid.append(card);
-  }
-  root.append(grid);
+  const hint=document.createElement("div");hint.className="catalog-empty";
+  hint.textContent="Mainstream catalogue previews and independent open-licensed downloads appear here. Your own music remains in Your Library.";
+  root.append(hint);return;
  }
- const note=document.createElement("p");note.className="provider-footnote";
- note.textContent="Online playback and provider-managed offline downloads stay with each music service. In VYBE, offline playback is for your own files and music you are authorised to store.";
+ const intro=document.createElement("div");intro.className="explore-intro";
+ const heading=document.createElement("h3");heading.textContent='Songs matching "'+query+'"';
+ const copy=document.createElement("p");copy.textContent="Real song results below — not links to a list of music apps.";
+ intro.append(heading,copy);root.append(intro);
+ if(catalogLoading){const loading=document.createElement("div");loading.className="catalog-empty";loading.textContent="Searching song catalogues…";root.append(loading);}
+ renderCatalogSection(root,"Popular songs","Apple catalogue · 30-second previews",appleResults,applePreviewRow,
+  appleSearchError?"Apple search: "+appleSearchError:"No mainstream catalogue matches returned.");
+ renderCatalogSection(root,"Free to stream and download","Open-licensed music",openverseResults,openverseResultRow,
+  openverseSearchError?"Open music search: "+openverseSearchError:"No open-licensed tracks matched this search. Try another title or artist.");
+ const note=document.createElement("p");note.className="catalog-footnote";
+ note.textContent="Apple previews are promotional 30-second samples and cannot be saved in VYBE. Full commercial tracks require the relevant music service or purchase. Openverse downloads are saved in VYBE only when the listed Creative Commons or public-domain licence permits it.";
  root.append(note);
+}
+function playApplePreview(track){
+ if(!track.previewUrl){say("Apple has no preview for this track.");return;}
+ if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
+ audio.pause();audio.src=track.previewUrl;audio.load();
+ currentId="apple:"+track.trackId;activeCatalogPlayback={provider:"apple"};
+ el("progress").value=0;
+ el("nowTitle").textContent=track.trackName||"Apple Music preview";
+ el("nowArtist").textContent=(track.artistName||"Artist")+" · 30-second preview";
+ say("30-second promotional preview · Provided courtesy of iTunes. Open the Apple Music badge for the full track.");
+ audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play to start the preview."));
+}
+async function playOpenverseResult(raw,queue=openverseResults){
+ if(!raw.url){say("This result has no playable stream.");return;}
+ if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
+ audio.pause();audio.src=raw.url;audio.load();
+ currentId="openverse:"+raw.id;activeCatalogPlayback={provider:"openverse",tracks:queue.slice()};
+ el("progress").value=0;
+ el("nowTitle").textContent=raw.title||"Open-licensed track";
+ el("nowArtist").textContent=(raw.creator||"Independent artist")+" · Streaming online · "+String(raw.license||"open licence").toUpperCase();
+ say("Streaming open-licensed music · "+(raw.title||"track"));
+ audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("This source could not start playback. Open the source page instead."));
+}
+async function downloadOpenverseTrack(raw){
+ if(!isOpenverseDownloadable(raw)){say("This track is not marked as downloadable by its licence.");return false;}
+ try{
+  const id="openverse:"+raw.id;
+  const existing=library.find(track=>track.id===id);
+  if(existing&&existing.blob){say("This track is already saved offline.");return true;}
+  if(!raw.url)throw new Error("The source did not provide an audio file URL.");
+  setOperationProgress("Downloading licensed track · "+(raw.title||"track"),0);
+  const blob=await downloadAudioRequest(raw.url,(loaded,total)=>{
+   const percent=total>0?loaded/total*100:0;
+   setOperationProgress("Downloading · "+(raw.title||"track"),percent);
+   say("Downloading "+(raw.title||"track")+" · "+Math.round(percent)+"%");
+  });
+  if(!blob||!blob.size)throw new Error("The source returned an empty audio file.");
+  const ext=({ "audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac","audio/wav":".wav","audio/ogg":".ogg","audio/flac":".flac"})[blob.type]||".mp3";
+  const clean=(raw.title||"Openverse track").replace(/[\\/:*?"<>|\u0000-\u001f]/g," ").slice(0,100);
+  const local={
+   id,source:"openverse",providerId:String(raw.id),name:raw.title||"Openverse track",
+   artist:raw.creator||"Independent artist",filename:clean+ext,blob,favorite:false,addedAt:Date.now(),
+   streamUrl:raw.url,sourceUrl:raw.foreign_landing_url||raw.detail_url||"",
+   license:String(raw.license||"").toLowerCase(),licenseUrl:raw.license_url||"",
+   licenseAttribution:raw.attribution||"",downloadAllowed:true
+  };
+  await dbRequest("readwrite",store=>store.put(local));
+  const index=library.findIndex(track=>track.id===id);
+  if(index>=0)library[index]=local;else library.push(local);
+  render();setOperationProgress("Saved offline · "+local.name,100);
+  say(local.name+" is saved in VYBE for offline playback. Licence: "+local.license.toUpperCase()+".");
+  return true;
+ }catch(error){
+  setOperationProgress("Download failed · "+error.message,0);
+  say("Could not save this track inside VYBE: "+error.message+". Try its source link.");
+  return false;
+ }
 }
 function newPlaylistId(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes).map(v=>v.toString(16).padStart(2,"0")).join("");}
 async function createPlaylist(name){
@@ -800,6 +957,18 @@ async function downloadAllRemote(){
  }
 }
 function moveTrack(step){
+ if(activeCatalogPlayback?.provider==="apple"){
+  activeCatalogPlayback=null;audio.pause();el("toggle").textContent="▶";
+  say("Apple preview ended. Open the Apple Music page for the full track.");
+  return;
+ }
+ if(activeCatalogPlayback?.provider==="openverse"){
+  const queue=activeCatalogPlayback.tracks||[];
+  const index=queue.findIndex(track=>"openverse:"+track.id===currentId);
+  const next=queue[index+step];
+  if(!next){activeCatalogPlayback=null;audio.pause();el("toggle").textContent="▶";say("End of open-licensed search results.");return;}
+  playOpenverseResult(next,queue);return;
+ }
  const available=allTracks();
  if(step>0){
   const nextId=playNextIds.length?playNextIds.shift():queuedTrackIds.length?queuedTrackIds.shift():null;
@@ -873,7 +1042,7 @@ async function uploadLocalTrack(track,onProgress=null){
  return true;
 }
 async function uploadTracksWithProgress(tracks,context="Sync"){
- const pending=tracks.filter(track=>track.blob&&!track.cloudId&&track.source!=="audius");
+ const pending=tracks.filter(track=>track.blob&&!track.cloudId&&track.source!=="audius"&&track.source!=="openverse");
  let uploaded=0;const failed=[];
  if(!pending.length){
   setOperationProgress("No pending uploads · checking shared library…",85);
@@ -1014,13 +1183,14 @@ el("downloadAll").addEventListener("click",downloadAllRemote);
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
 el("fileInput").addEventListener("change",async e=>{try{await importFiles(Array.from(e.target.files||[]));}catch(err){console.error(err);say("Could not save audio. Check available device storage.");}e.target.value="";});
 el("search").addEventListener("input",()=>{
- if(view==="Explore"){render();return;}
+ if(view==="Explore"){scheduleCatalogSearch(el("search").value);return;}
  if(view!=="Search")setView("Search");else render();
 });
 function setView(next){
  view=next;currentPlaylistId=null;syncActiveNav();
  if(view==="Search"||view==="Explore")el("search").focus({preventScroll:true});
  render();
+ if(view==="Explore")scheduleCatalogSearch(el("search").value);
 }
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 el("trackActionClose").addEventListener("click",closeTrackMenu);
