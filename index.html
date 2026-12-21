@@ -581,26 +581,46 @@ async function appleJsonpSearch(query){
  const minInterval=3200;
  const waitFor=Math.max(0,minInterval-(Date.now()-lastAppleRequestAt));
  if(waitFor)await new Promise(resolve=>window.setTimeout(resolve,waitFor));
- const params=new URLSearchParams({
-  term:clean,media:"music",entity:"song",country:"FR",limit:"35",explicit:"No"
- });
- const requestUrl="https://itunes.apple.com/search?"+params.toString();
- let response;
- try{
+ return new Promise((resolve,reject)=>{
+  const callbackName="__vybeAppleSearch_"+Date.now()+"_"+Math.floor(Math.random()*1000000);
+  const script=document.createElement("script");
+  let settled=false;
+  const cleanup=()=>{
+   if(settled)return;
+   settled=true;
+   window.clearTimeout(timer);
+   script.onerror=null;
+   script.onload=null;
+   script.remove();
+   try{delete window[callbackName];}catch{window[callbackName]=undefined;}
+  };
+  const timer=window.setTimeout(()=>{
+   cleanup();
+   reject(new Error("Apple cross-site catalogue request timed out or was blocked. Try opening VYBE in Safari or check any content blocker for this site."));
+  },15000);
+  window[callbackName]=payload=>{
+   if(settled)return;
+   cleanup();
+   if(!payload||payload.errorMessage){
+    reject(new Error(payload?.errorMessage||"Apple returned an invalid song list."));
+    return;
+   }
+   const results=Array.isArray(payload.results)?payload.results.filter(track=>track&&track.trackId&&track.trackName):[];
+   appleSearchCache.set(cacheKey,results);
+   resolve(results);
+  };
+  script.async=true;
+  script.onerror=()=>{
+   cleanup();
+   reject(new Error("Safari could not load Apple's song catalogue script. An in-app browser or content blocker may be blocking the request."));
+  };
+  const params=new URLSearchParams({
+   term:clean,media:"music",entity:"song",country:"FR",limit:"35",callback:callbackName
+  });
   lastAppleRequestAt=Date.now();
-  response=await fetch(requestUrl,{method:"GET",mode:"cors",credentials:"omit",headers:{Accept:"application/json"}});
- }catch(error){
-  throw new Error("Apple's song catalogue could not be reached from this browser. Check the connection or try again.");
- }
- if(response.status===429)throw new Error("Apple search is temporarily rate-limited. Wait a little and try again.");
- if(!response.ok)throw new Error("Apple search returned HTTP "+response.status+".");
- let payload;
- try{payload=await response.json();}
- catch{throw new Error("Apple returned an unreadable song list.");}
- if(payload.errorMessage)throw new Error(payload.errorMessage);
- const results=Array.isArray(payload.results)?payload.results.filter(track=>track&&track.trackId&&track.trackName):[];
- appleSearchCache.set(cacheKey,results);
- return results;
+  script.src="https://itunes.apple.com/search?"+params.toString();
+  (document.head||document.body).appendChild(script);
+ });
 }
 async function openverseSearch(query){
  const url=new URL(OPENVERSE_API);
@@ -711,8 +731,15 @@ function renderExplorePage(root){
  const copy=document.createElement("p");copy.textContent="Real song results below — not links to a list of music apps.";
  intro.append(heading,copy);root.append(intro);
  if(catalogLoading){const loading=document.createElement("div");loading.className="catalog-empty";loading.textContent="Searching song catalogues…";root.append(loading);}
- renderCatalogSection(root,"Popular songs","Apple catalogue · 30-second previews",appleResults,applePreviewRow,
+ const appleSection=document.createElement("section");appleSection.className="catalog-section";
+ renderCatalogSection(appleSection,"Popular songs","Apple catalogue · 30-second previews",appleResults,applePreviewRow,
   appleSearchError?"Apple search: "+appleSearchError:"No mainstream catalogue matches returned.");
+ if(appleSearchError){
+  const retry=button("↻ Try Apple search again","catalog-download",()=>scheduleCatalogSearch(query));
+  retry.style.marginTop="8px";
+  appleSection.append(retry);
+ }
+ root.append(appleSection);
  renderCatalogSection(root,"Free to stream and download","Open-licensed music",openverseResults,openverseResultRow,
   openverseSearchError?"Open music search: "+openverseSearchError:"No open-licensed tracks matched this search. Try another title or artist.");
  const note=document.createElement("p");note.className="catalog-footnote";
