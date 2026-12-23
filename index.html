@@ -185,7 +185,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <div class="status" id="status" role="status" aria-live="polite"></div>
  <div class="offline-tools"><small id="offlineStorageStatus" role="status" aria-live="polite">Checking offline music stored on this device…</small><button id="protectOfflineStorage" type="button">Protect offline music</button></div>
  <div class="library-backup">
-  <div class="library-backup-copy"><strong>Backup &amp; Restore</strong><small>Make a separate copy of your local audio files and playlists. Restoring merges safely; it never replaces existing songs.</small></div>
+  <div class="library-backup-copy"><strong>Backup &amp; Restore</strong><small>Desktop Chrome/Edge: save your local audio and playlists to a separate folder. Restore merges safely and never replaces existing songs. Mobile folder backup is not included yet.</small></div>
   <div class="library-backup-actions"><button id="backupLibrary" type="button">Back up library</button><button id="restoreLibrary" type="button">Restore backup</button></div>
  </div>
  <div id="tracks"></div>
@@ -394,7 +394,7 @@ async function restoreLibraryFromFolder(){
   const tracks=manifest.tracks;
   const playlists=Array.isArray(manifest.playlists)?manifest.playlists:[];
   if(!tracks.length&&!playlists.length){say("This backup contains no tracks or playlists.");return;}
-  const approved=confirm("Restore from this VYBE backup?\\n\\n"+tracks.length+" audio record(s) and "+playlists.length+" playlist(s) found.\\n\\nExisting tracks and playlists will not be overwritten; missing items will be added.");
+  const approved=confirm("Restore from this VYBE backup?\n\n"+tracks.length+" audio record(s) and "+playlists.length+" playlist(s) found.\n\nExisting tracks and playlists will not be overwritten; missing items will be added.");
   if(!approved){say("Restore cancelled. Your current library was not changed.");return;}
   let currentTracks=await dbRequest("readonly",store=>store.getAll(),TRACK_STORE);
   const knownIds=new Set(currentTracks.map(track=>String(track.id)));
