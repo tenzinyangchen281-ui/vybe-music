@@ -1811,23 +1811,57 @@ async function syncAll(){
  const clientId=vybeGoogleClientId();
  localStorage.setItem("vybeGoogleClientId",clientId);
  if(syncInProgress){say("A sync is already running.");return;}
- syncInProgress=true;el("connectSync").disabled=true;el("syncNow").disabled=true;
+ syncInProgress=true;
+ el("connectSync").disabled=true;
+ el("syncNow").disabled=true;
  try{
   await vybeRequireGoogleToken(true);
   setOperationProgress("Opening your Google Drive library…",5);
   await vybeGoogleEnsureFolder();
-  const result=await uploadTracksWithProgress(library,"Sync");
+  // Refresh Drive first, so reconnects do not blindly re-upload files already stored there.
+  await fetchRemoteTracks();
+  const alreadyOnDrive=new Set(remoteTracks.map(track=>track.id));
+  const pending=library.filter(track=>
+   track.blob &&
+   (!track.cloudId || !alreadyOnDrive.has(track.cloudId)) &&
+   track.source!=="audius" && track.source!=="openverse"
+  );
+  if(pending.length){
+   const totalBytes=pending.reduce((sum,track)=>sum+(Number(track.blob?.size)||0),0);
+   const sizeText=totalBytes>=1024*1024*1024
+    ? (totalBytes/1024/1024/1024).toFixed(2)+" GB"
+    : totalBytes>=1024*1024
+     ? (totalBytes/1024/1024).toFixed(1)+" MB"
+     : Math.round(totalBytes/1024)+" KB";
+   const approved=confirm(
+    "VYBE found "+pending.length+" local track(s) ("+sizeText+") that are not in your Google Drive VYBE Cloud Library.\n\nUpload them now? This uses your Google account's free storage quota, shared with Gmail and Photos. Your local copies will not be deleted."
+   );
+   if(!approved){
+    const summary="Google Drive connected · "+remoteTracks.length+" shared tracks. No local tracks were uploaded.";
+    el("syncStatus").textContent=summary+" You can sync later when ready.";
+    say(summary);
+    setOperationProgress("Connected · upload skipped",100);
+    return;
+   }
+  }
+  const result=await uploadTracksWithProgress(pending,"Sync");
   setOperationProgress("Refreshing Google Drive library and playlists…",94);
-  await fetchRemoteTracks();await syncPlaylists();
+  await fetchRemoteTracks();
+  await syncPlaylists();
   const failureText=result.failed.length?" · "+result.failed.length+" upload(s) failed":"";
   const summary="Google Drive connected · "+remoteTracks.length+" shared tracks · "+result.uploaded+" uploaded from this device"+failureText+".";
   el("syncStatus").textContent=summary+" Stored in your Google Drive account.";
-  say(summary);setOperationProgress("Google Drive sync complete · "+remoteTracks.length+" shared tracks"+failureText,100);
+  say(summary);
+  setOperationProgress("Google Drive sync complete · "+remoteTracks.length+" shared tracks"+failureText,100);
  }catch(error){
   setOperationProgress("Sync failed · "+error.message,0);
   el("syncStatus").textContent=error.message;
   throw error;
- }finally{syncInProgress=false;el("connectSync").disabled=false;el("syncNow").disabled=false;}
+ }finally{
+  syncInProgress=false;
+  el("connectSync").disabled=false;
+  el("syncNow").disabled=false;
+ }
 }
 async function connectSync(){
  try{
