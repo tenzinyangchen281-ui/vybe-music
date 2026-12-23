@@ -42,6 +42,7 @@ Do not remove the old `data/vybe` folder until the migration has been checked an
 - The **Protect offline music** button requests persistent browser storage where supported; browser protection is not a substitute for a backup.
 - **Back up library** exports local audio files and playlists to a dated folder in desktop Chrome/Edge.
 - **Restore backup** adds missing tracks and merges playlist entries. It does not replace existing tracks or clear the current library.
+- **Upload local music to cloud** explicitly asks before uploading this device's existing offline audio to the private cloud library; it keeps the original local copies and skips tracks already present.
 - Keep a separate backup outside the device. Do not clear VYBE's site data or uninstall it before backing up important local music.
 
 ## Audio and permissions
