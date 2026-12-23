@@ -1233,7 +1233,6 @@ async function restoreSync(){
  el("syncKey").value=pcKey;
  if(currentTunnel)el("search").value="";
 
- // The old Render/R2 settings are not used by the free PC-hosted setup.
  localStorage.removeItem("vybeCloudSyncUrl");
  localStorage.removeItem("vybeCloudSyncKey");
  if(pcUrl)localStorage.setItem("vybePcSyncUrl",pcUrl);
