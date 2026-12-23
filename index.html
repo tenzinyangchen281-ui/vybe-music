@@ -168,12 +168,12 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 <main class="main">
  <div class="top"><input class="search" id="search" type="search" placeholder="⌕  Search your songs..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search your music"><span class="tagline">YOUR PERSONAL MUSIC SPACE</span></div>
  <details class="sync-panel" id="syncPanel">
-  <summary>↔ ULTRON Sync · Your PC library across devices</summary>
+  <summary>↔ VYBE Cloud · Your library across devices</summary>
   <div class="sync-fields">
-   <input id="syncUrl" type="url" inputmode="url" value="" placeholder="https://your-pc-tunnel.trycloudflare.com" autocomplete="url" aria-label="ULTRON PC tunnel URL">
-   <input id="syncKey" type="password" placeholder="Private VYBE pairing key" autocomplete="off" aria-label="ULTRON pairing key">
+   <input id="syncUrl" type="url" inputmode="url" value="" placeholder="https://vybe-cloud-api.YOUR-SUBDOMAIN.workers.dev" autocomplete="url" aria-label="VYBE Cloud API HTTPS URL">
+   <input id="syncKey" type="password" placeholder="Private VYBE pairing key" autocomplete="off" aria-label="VYBE Cloud pairing key">
    <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button><button class="sync-secondary" id="downloadAll" type="button" disabled>Download all for offline (0)</button></div>
-   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Free PC-hosted sync. Start ULTRON and Cloudflare Tunnel on your PC, then enter the current HTTPS tunnel URL and VYBE pairing key. Your PC must be online for live sync and streaming; tracks already downloaded on this device stay available offline.</p>
+   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Always-on cloud library. Enter your permanent HTTPS VYBE Cloud API URL and the private VYBE pairing key. Sync and streaming no longer depend on your PC; tracks downloaded to this device remain available offline.</p>
   </div>
  </details>
  <div class="operation-progress" id="operationProgress" hidden>
@@ -544,7 +544,7 @@ function renderTrackRow(track,playlistContext){
  const info=document.createElement("div");info.className="info";
  const name=document.createElement("strong");name.textContent=track.name;
  const artist=document.createElement("small");
- const availability=track.remoteOnly?" · Shared PC":track.blob?" · Available offline":track.cloudId?" · Synced":"";
+ const availability=track.remoteOnly?" · Shared Cloud":track.blob?" · Available offline":track.cloudId?" · Synced":"";
  artist.textContent=(track.artist||"Local audio")+availability;
  info.append(name,artist);
  row.append(cover,info,button("▶","",()=>playTrack(track.id,(playlistContext?playlistTracks(playlistContext):queueTracksForCurrentView()).map(item=>item.id))));
@@ -748,7 +748,7 @@ function openTrackMenu(track,playlistContext=null){
  if(playlistContext){
   addTrackAction("Remove from this playlist","−",async()=>{closeTrackMenu();await removeFromPlaylist(track);},{danger:true});
  }
- addTrackAction(track.remoteOnly?"Delete from shared PC library":"Remove from this device","▣",async()=>{
+ addTrackAction(track.remoteOnly?"Delete from VYBE Cloud library":"Remove from this device","▣",async()=>{
   closeTrackMenu();await removeTrack(track.id);
  },{danger:true});el("trackActionBackdrop").hidden=false;
 }
@@ -825,7 +825,7 @@ function render(){
  el("count").textContent=items.length+" tracks";
  if(!items.length){
   const empty=document.createElement("div");empty.className="empty";
-  empty.innerHTML="<b>Your sound starts here.</b><br>Import audio files you own or have permission to use.<br><br>Connect ULTRON Sync to share one library across devices.";
+  empty.innerHTML="<b>Your sound starts here.</b><br>Import audio files you own or have permission to use.<br><br>Connect VYBE Cloud to share one library across devices.";
   root.append(empty);return;
  }
  for(const track of items)root.append(renderTrackRow(track,null));
@@ -1123,15 +1123,15 @@ async function importFiles(files){
    // A PC/tunnel refresh failure must not make a successful local import
    // appear missing. Reload the local IndexedDB library and show it anyway.
    await refresh();
-   say("Saved on this device. ULTRON sync could not refresh: "+error.message);
-   setOperationProgress("Saved locally · PC sync refresh failed: "+error.message,100);
+   say("Saved on this device. VYBE Cloud could not refresh: "+error.message);
+   setOperationProgress("Saved locally · Cloud refresh failed: "+error.message,100);
    return;
   }
   say(result.failed.length
    ? added+" track(s) saved locally · "+result.uploaded+" synced · "+result.failed.length+" failed."
-   : added+" track(s) saved and synced to your PC library.");
+   : added+" track(s) saved and synced to VYBE Cloud.");
  }else{
-  say(added?added+" track(s) saved on this device. They will upload when you connect ULTRON Sync and press Sync now.":"No supported audio files selected.");
+  say(added?added+" track(s) saved on this device. They will upload when you connect VYBE Cloud and press Sync now.":"No supported audio files selected.");
  }
 }
 async function toggleFavorite(id){
@@ -1149,15 +1149,15 @@ async function removeLocalOnlyTrackFromPlaylists(trackId){
 async function removeTrack(id){
  const local=library.find(x=>x.id===id);
  if(local){
-  const message=local.cloudId?"Remove the downloaded/local copy from this device? The PC library copy will remain.":"Remove this track from this device?";
+  const message=local.cloudId?"Remove the downloaded/local copy from this device? The VYBE Cloud copy will remain.":"Remove this track from this device?";
   if(!confirm(message))return;
   if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}currentId=null;el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}
   if(!local.cloudId)await removeLocalOnlyTrackFromPlaylists(local.id);
   await dbRequest("readwrite",s=>s.delete(id));await refresh();return;
  }
  const remote=remoteTracks.find(x=>x.id===id);
- if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the shared PC library for all connected devices?')){
-  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();currentId=null;el("toggle").textContent="▶";el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";}await syncPlaylists();render();say("Track deleted from the PC library.");}
+ if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the VYBE Cloud for all connected devices?')){
+  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();currentId=null;el("toggle").textContent="▶";el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";}await syncPlaylists();render();say("Track deleted from VYBE Cloud.");}
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
@@ -1167,7 +1167,7 @@ async function playTrack(id,queueIds=null){
  if(local){
   const blob=local.blob;
   if(!blob||typeof blob.size!=="number"||blob.size<=0){
-   if(!navigator.onLine){say("This track has no playable offline copy on this device. Reconnect to ULTRON and download it again.");return;}
+   if(!navigator.onLine){say("This track has no playable offline copy on this device. Reconnect to VYBE Cloud and download it again.");return;}
    say("The saved audio file is missing or empty. Re-import the original audio file to restore this track.");return;
   }
   if(currentURL)URL.revokeObjectURL(currentURL);
@@ -1178,7 +1178,7 @@ async function playTrack(id,queueIds=null){
  }
  const remote=remoteTracks.find(x=>x.id===id);
  if(!remote){say("Track not found. Sync the library when online, or import the original audio file.");return;}
- if(!navigator.onLine){say("This track is only on your PC. Download it to this device while online to play it offline.");return;}
+ if(!navigator.onLine){say("This track is only in VYBE Cloud. Download it to this device while online to play it offline.");return;}
  try{
   const result=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
   const base=syncBase();
@@ -1186,8 +1186,8 @@ async function playTrack(id,queueIds=null){
   currentId=id;
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this cloud track."));
-  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from your PC";
- }catch(error){say("Cannot reach ULTRON on your PC: "+error.message);}
+  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
+ }catch(error){say("Cannot reach VYBE Cloud: "+error.message);}
 }
 function downloadAudioRequest(url,onProgress){
  return new Promise((resolve,reject)=>{
@@ -1201,7 +1201,7 @@ function downloadAudioRequest(url,onProgress){
    if(request.status<200||request.status>=300){reject(new Error("Download failed ("+request.status+")."));return;}
    resolve(request.response);
   };
-  request.onerror=()=>reject(new Error("Network error while downloading from the PC library. Check the connection."));
+  request.onerror=()=>reject(new Error("Network error while downloading from VYBE Cloud. Check the connection."));
   request.onabort=()=>reject(new Error("Download was cancelled."));
   request.send();
  });
@@ -1237,11 +1237,11 @@ async function downloadRemote(id,batch=null){
 let downloadAllInProgress=false;
 async function downloadAllRemote(){
  if(downloadAllInProgress)return;
- if(!hasSyncConfig()){say("Connect to ULTRON before downloading shared tracks.");return;}
+ if(!hasSyncConfig()){say("Connect to VYBE Cloud before downloading shared tracks.");return;}
  const alreadySaved=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
  const pending=remoteTracks.filter(track=>!alreadySaved.has(track.id));
  if(!pending.length){
-  say("All shared PC tracks are already saved on this device.");
+  say("All shared VYBE Cloud tracks are already saved on this device.");
   setOperationProgress("All shared tracks are already available offline.",100);
   return;
  }
@@ -1302,17 +1302,17 @@ function normaliseApiBase(value,label){
  if(!raw)throw new Error("Enter the "+label+" HTTPS address.");
  let parsed;
  try{parsed=new URL(raw);}catch{throw new Error("Enter a valid HTTPS "+label+" address.");}
- if(parsed.hostname.toLowerCase().endsWith(".onrender.com"))throw new Error("VYBE is on the free PC-hosted setup now. Use the current Cloudflare trycloudflare.com URL for ULTRON on your PC, not the old Render address.");
+ if(parsed.hostname.toLowerCase().endsWith(".onrender.com"))throw new Error("Use the permanent HTTPS VYBE Cloud API address.");
  if(parsed.protocol!=="https:" && !["localhost","127.0.0.1"].includes(parsed.hostname)){
   throw new Error("Use HTTPS for the "+label+" connection.");
  }
  if(parsed.pathname && parsed.pathname!=="/")throw new Error("Enter only the base address, without /api/vybe.");
  return parsed.origin;
 }
-function syncBase(){return normaliseApiBase(el("syncUrl").value,"ULTRON PC tunnel");}
+function syncBase(){return normaliseApiBase(el("syncUrl").value,"VYBE Cloud API");}
 function hasSyncConfig(){return Boolean(el("syncUrl").value.trim()&&el("syncKey").value.trim());}
 async function apiRequestAt(base,key,path,options={}){
- if(!key)throw new Error("Enter the VYBE pairing key printed by ULTRON on your PC.");
+ if(!key)throw new Error("Enter your private VYBE Cloud pairing key.");
  const headers=new Headers(options.headers||{});
  headers.set("Authorization","Bearer "+key);
  let response;
@@ -1322,13 +1322,13 @@ async function apiRequestAt(base,key,path,options={}){
   if(!navigator.onLine){
    throw new Error("This device is offline. Reconnect to the internet before syncing; locally saved music remains available.");
   }
-  throw new Error("Cannot reach ULTRON at this tunnel URL. The pairing key has not been checked yet. Keep the ULTRON server and Cloudflare Tunnel running in separate terminals, and make sure cloudflared targets the exact port printed by Uvicorn. If Uvicorn says 8001, run: cloudflared tunnel --url http://127.0.0.1:8001. If it says 8000, use 8000 instead. Then paste the NEW trycloudflare URL into VYBE. Your offline tracks are unaffected.");
+  throw new Error("Cannot reach VYBE Cloud at this HTTPS address. The pairing key has not been checked yet. Keep the ULTRON server and Cloudflare Tunnel running in separate terminals, and make sure cloudflared targets the exact port printed by Uvicorn. If Uvicorn says 8001, run: cloudflared tunnel --url http://127.0.0.1:8001. If it says 8000, use 8000 instead. Then paste the NEW trycloudflare URL into VYBE. Your offline tracks are unaffected.");
  }
  if(!response.ok){
   let detail="Request failed ("+response.status+").";
   try{const body=await response.json();if(body.detail)detail=body.detail;}catch{}
-  if(response.status===401)detail="ULTRON rejected this VYBE pairing key. Use the exact VYBE PAIRING KEY printed in the ULTRON terminal on this PC (also saved in data/vybe/pairing-key.txt). The old Render key is different.";
-  else if(response.status===404)detail="This address does not expose ULTRON's VYBE API. Use the current Cloudflare tunnel URL for the PC running ULTRON.";
+  if(response.status===401)detail="VYBE Cloud rejected this key. Use the same private pairing key configured as the Cloud API secret. Never share it in screenshots.";
+  else if(response.status===404)detail="This address does not expose the VYBE Cloud API. Use the permanent HTTPS workers.dev URL printed after deployment.";
   throw new Error(detail);
  }
  return response.status===204?null:response.json();
@@ -1349,7 +1349,7 @@ function uploadTrackRequest(data,onProgress,targetBase=syncBase(),targetKey=el("
    if(request.status<200||request.status>=300){reject(new Error(payload.detail||"Upload failed ("+request.status+")."));return;}
    resolve(payload);
   };
-  request.onerror=()=>reject(new Error("Network error while uploading to ULTRON on your PC. Check the connection."));
+  request.onerror=()=>reject(new Error("Network error while uploading to VYBE Cloud. Check the connection."));
   request.onabort=()=>reject(new Error("Upload was cancelled."));
   request.send(data);
  });
@@ -1360,8 +1360,14 @@ async function uploadLocalTrack(track,onProgress=null){
  data.append("file",track.blob,track.filename||track.name+".mp3");
  data.append("name",track.name);
  data.append("artist",track.artist||"Local audio");
+ // A content hash lets VYBE Cloud detect tracks already migrated from the PC library.
+ if(!track.sha256){
+  const digest=await crypto.subtle.digest("SHA-256",await track.blob.arrayBuffer());
+  track.sha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+ }
+ data.append("sha256",track.sha256);
  const result=await uploadTrackRequest(data,onProgress);
- if(!result.track||!result.track.id)throw new Error("ULTRON returned an invalid upload response.");
+ if(!result.track||!result.track.id)throw new Error("VYBE Cloud returned an invalid upload response.");
  track.cloudId=result.track.id;
  delete track.pendingCloudUpload;
  await dbRequest("readwrite",s=>s.put(track));
@@ -1458,25 +1464,25 @@ async function syncPlaylists(){
 }
 let syncInProgress=false;
 async function syncAll(){
- if(!hasSyncConfig())throw new Error("Enter your PC tunnel URL and private VYBE pairing key.");
+ if(!hasSyncConfig())throw new Error("Enter the permanent VYBE Cloud HTTPS URL and private pairing key.");
  if(syncInProgress){say("A sync is already running.");return;}
  syncInProgress=true;
  el("connectSync").disabled=true;el("syncNow").disabled=true;
  try{
-  setOperationProgress("Checking your PC connection…",10);
+  setOperationProgress("Checking VYBE Cloud connection…",10);
   const health=await apiRequest("/api/vybe/health");
-  if(!health.ok)throw new Error("ULTRON did not confirm the connection. Check that your PC is awake and ULTRON is running.");
+  if(!health.ok)throw new Error("VYBE Cloud did not confirm the connection. Check the API URL and service status.");
   setOperationProgress("Uploading new imports only…",25);
   const uploadResult=await uploadTracksWithProgress(library,"Sync");
-  setOperationProgress("Refreshing your shared PC library and playlists…",80);
+  setOperationProgress("Refreshing your VYBE Cloud and playlists…",80);
   await fetchRemoteTracks();
   await syncPlaylists();
   const uploadNote=uploadResult.uploaded?" · "+uploadResult.uploaded+" new import(s) uploaded":"";
   const failedNote=uploadResult.failed.length?" · "+uploadResult.failed.length+" new import(s) still pending":"";
-  const summary="Connected to ULTRON on your PC · "+remoteTracks.length+" shared tracks"+uploadNote+failedNote+".";
+  const summary="Connected to VYBE Cloud · "+remoteTracks.length+" shared tracks"+uploadNote+failedNote+".";
   say(summary);
-  el("syncStatus").textContent=summary+" Only imports made in this version are queued for upload; your existing offline collection is never bulk-uploaded. Keep the PC and tunnel running for live sync and streaming; downloaded songs work offline.";
-  setOperationProgress("PC library refreshed · "+remoteTracks.length+" shared tracks · existing offline collection untouched",100);
+  el("syncStatus").textContent=summary+" Only imports made in this version are queued for upload; your existing offline collection is never bulk-uploaded. Your cloud library is independent of your PC; downloaded songs work offline.";
+  setOperationProgress("VYBE Cloud refreshed · "+remoteTracks.length+" shared tracks · existing offline collection untouched",100);
  }catch(error){
   setOperationProgress("Connection failed · "+error.message,0);
   throw error;
@@ -1488,7 +1494,7 @@ async function syncAll(){
 async function connectSync(){
  try{
   const base=syncBase(),key=el("syncKey").value.trim();
-  if(!key)throw new Error("Enter the VYBE pairing key printed by ULTRON on your PC.");
+  if(!key)throw new Error("Enter your private VYBE Cloud pairing key.");
   localStorage.setItem("vybePcSyncUrl",base);
   localStorage.setItem("vybePcSyncKey",key);
   localStorage.removeItem("vybeCloudSyncUrl");
@@ -1536,21 +1542,21 @@ async function restoreSync(){
 
  if(pcUrl&&pcKey){
   el("syncPanel").open=true;
-  if(!navigator.onLine){el("syncStatus").textContent="You are offline. Saved music remains available; PC sync will resume when you reconnect.";}
-  else{try{await syncAll();}catch(error){el("syncStatus").textContent="PC connection unavailable. "+error.message;}}
+  if(!navigator.onLine){el("syncStatus").textContent="You are offline. Saved music remains available; VYBE Cloud sync will resume when you reconnect.";}
+  else{try{await syncAll();}catch(error){el("syncStatus").textContent="VYBE Cloud unavailable. "+error.message;}}
  }else{
   el("syncPanel").open=true;
   el("syncStatus").textContent=pcUrl
-   ?"PC tunnel URL restored. Enter the VYBE pairing key printed by ULTRON on your PC."
-   :"Start ULTRON and Cloudflare Tunnel on your PC, then paste the HTTPS tunnel URL and VYBE pairing key here.";
+   ?"VYBE Cloud URL restored. Enter your private VYBE Cloud pairing key."
+   :"Paste the permanent HTTPS VYBE Cloud API URL and your private VYBE pairing key here.";
  }
 
  window.setInterval(async()=>{
   if(document.visibilityState!=="visible"||!navigator.onLine||!hasSyncConfig())return;
-  try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC sync check:",error.message);}
+  try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE Cloud sync check:",error.message);}
  },30000);
  window.addEventListener("focus",async()=>{
-  if(navigator.onLine&&hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC focus sync:",error.message);}}
+  if(navigator.onLine&&hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE Cloud focus sync:",error.message);}}
  });
 }
 el("connectSync").addEventListener("click",connectSync);
@@ -1600,7 +1606,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=26",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=27",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
