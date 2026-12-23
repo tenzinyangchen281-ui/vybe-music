@@ -186,7 +186,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <div class="offline-tools"><small id="offlineStorageStatus" role="status" aria-live="polite">Checking offline music stored on this device…</small><button id="protectOfflineStorage" type="button">Protect offline music</button></div>
  <div class="library-backup">
   <div class="library-backup-copy"><strong>Backup &amp; Restore</strong><small>Desktop Chrome/Edge: save your local audio and playlists to a separate folder. Restore merges safely and never replaces existing songs. Mobile folder backup is not included yet.</small></div>
-  <div class="library-backup-actions"><button id="backupLibrary" type="button">Back up library</button><button id="restoreLibrary" type="button">Restore backup</button></div>
+  <div class="library-backup-actions"><button id="backupLibrary" type="button">Back up library</button><button id="restoreLibrary" type="button">Restore backup</button><button id="migrateDeviceLibrary" type="button">Upload local music to cloud</button></div>
  </div>
  <div id="tracks"></div>
  <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden>
@@ -1357,12 +1357,13 @@ function uploadTrackRequest(data,onProgress,targetBase=syncBase(),targetKey=el("
   request.send(data);
  });
 }
-async function uploadLocalTrack(track,onProgress=null){
- if(!track.blob||track.cloudId)return false;
+async function uploadLocalTrack(track,onProgress=null,force=false){
+ if(!track.blob||(!force&&track.cloudId))return false;
  const data=new FormData();
  data.append("file",track.blob,track.filename||track.name+".mp3");
  data.append("name",track.name);
  data.append("artist",track.artist||"Local audio");
+ if(force&&track.cloudId&&/^[0-9a-f]{32}$/.test(track.cloudId))data.append("id",track.cloudId);
  // A content hash lets VYBE Cloud detect tracks already migrated from the PC library.
  if(!track.sha256){
   const digest=await crypto.subtle.digest("SHA-256",await track.blob.arrayBuffer());
@@ -1377,6 +1378,89 @@ async function uploadLocalTrack(track,onProgress=null){
  const current=library.find(item=>item.id===track.id);
  if(current)current.cloudId=track.cloudId;
  return true;
+}
+let migrateDeviceLibraryInProgress=false;
+async function migrateDeviceLibraryToCloud(){
+ if(migrateDeviceLibraryInProgress)return;
+ if(!hasSyncConfig()){
+  say("Enter the VYBE Cloud HTTPS address and private pairing key before uploading local music.");
+  el("syncPanel").open=true;
+  return;
+ }
+ const candidates=library.filter(track=>
+  track.blob&&typeof track.blob.size==="number"&&track.blob.size>0&&
+  track.source!=="audius"&&track.source!=="openverse"
+ );
+ if(!candidates.length){say("There are no eligible offline audio files to upload from this device.");return;}
+ const totalBytes=candidates.reduce((sum,track)=>sum+(Number(track.blob.size)||0),0);
+ const accepted=confirm(
+  "Upload this device's local music to your private VYBE Cloud library?\n\n"+
+  candidates.length+" audio file(s) · "+formatStorageSize(totalBytes)+"\n\n"+
+  "Existing local files will not be deleted. Files already present in the cloud are detected and skipped. "+
+  "This may use cloud storage and upload data; large files over the cloud service's per-file limit can fail."
+ );
+ if(!accepted)return;
+
+ migrateDeviceLibraryInProgress=true;
+ const trigger=el("migrateDeviceLibrary");
+ if(trigger)trigger.disabled=true;
+ let uploaded=0,alreadyPresent=0,failed=0;
+ try{
+  setOperationProgress("Checking VYBE Cloud before migration…",2);
+  const health=await apiRequest("/api/vybe/health");
+  if(!health||!health.ok)throw new Error("VYBE Cloud did not confirm the connection.");
+  const response=await apiRequest("/api/vybe/tracks");
+  const remoteIds=new Set((Array.isArray(response.tracks)?response.tracks:[]).map(track=>String(track.id)));
+  for(let index=0;index<candidates.length;index++){
+   const track=candidates[index];
+   const label=track.name||track.filename||"audio";
+   if(track.cloudId&&remoteIds.has(String(track.cloudId))){
+    alreadyPresent++;
+    setOperationProgress("Already in VYBE Cloud · "+label,((index+1)/candidates.length)*90);
+    continue;
+   }
+   if(remoteIds.has(String(track.id))){
+    track.cloudId=String(track.id);
+    await dbRequest("readwrite",store=>store.put(track),TRACK_STORE);
+    alreadyPresent++;
+    setOperationProgress("Linked existing cloud copy · "+label,((index+1)/candidates.length)*90);
+    continue;
+   }
+   const progress=(loaded=0,total=1)=>{
+    const fraction=total>0?Math.max(0,Math.min(1,loaded/total)):0;
+    setOperationProgress("Uploading "+(index+1)+" of "+candidates.length+" · "+label,
+      ((index+fraction)/candidates.length)*90);
+   };
+   try{
+    const ok=await uploadLocalTrack(track,progress,true);
+    if(ok){
+     uploaded++;
+     if(track.cloudId)remoteIds.add(String(track.cloudId));
+    }else{
+     alreadyPresent++;
+    }
+   }catch(error){
+    failed++;
+    console.warn("VYBE local-library cloud migration failed:",label,error);
+    say("Could not upload "+label+": "+error.message);
+   }
+  }
+  await fetchRemoteTracks();
+  try{await syncPlaylists();}catch(error){
+   failed++;
+   console.warn("VYBE playlist sync after local-library upload failed:",error);
+  }
+  await refresh();
+  const summary="Cloud migration finished · "+uploaded+" uploaded · "+alreadyPresent+" already present · "+failed+" failed.";
+  setOperationProgress(summary,100);
+  say(summary+" All original local audio files remain on this device.");
+ }catch(error){
+  setOperationProgress("Cloud migration stopped · "+error.message,0);
+  say("Cloud migration could not finish: "+error.message+". Your original local tracks remain untouched.");
+ }finally{
+  migrateDeviceLibraryInProgress=false;
+  if(trigger)trigger.disabled=false;
+ }
 }
 async function uploadTracksWithProgress(tracks,context="Sync"){
  const pending=tracks.filter(track=>track.pendingCloudUpload===true&&track.blob&&!track.cloudId&&track.source!=="audius"&&track.source!=="openverse");
@@ -1571,6 +1655,7 @@ el("downloadAll").addEventListener("click",downloadAllRemote);
 el("protectOfflineStorage").addEventListener("click",protectOfflineStorage);
 el("backupLibrary").addEventListener("click",backupLibraryToFolder);
 el("restoreLibrary").addEventListener("click",restoreLibraryFromFolder);
+el("migrateDeviceLibrary").addEventListener("click",migrateDeviceLibraryToCloud);
 window.addEventListener("online",()=>{updateOfflineStorageStatus();render();});
 window.addEventListener("offline",()=>{updateOfflineStorageStatus();render();say("Offline mode. Tracks marked Available offline can play without ULTRON or the internet.");});
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
@@ -1612,7 +1697,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=28",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=29",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
