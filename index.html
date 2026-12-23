@@ -161,18 +161,17 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <details class="sync-panel" id="syncPanel">
   <summary>↔ VYBE Cloud · Your music follows you</summary>
   <div class="sync-fields">
-   <input id="syncUrl" type="url" inputmode="url" value="https://ultron-a316.onrender.com" placeholder="https://ultron-a316.onrender.com" autocomplete="url">
-   <input id="syncKey" type="password" placeholder="Private VYBE Cloud key" autocomplete="off">
-   <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button><button class="sync-secondary" id="downloadAll" type="button" disabled>Download all for offline (0)</button></div>
-   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Connect to the VYBE Cloud library. Once set up, the shared library and playlists work even when your home PC is off.</p>
+   <input id="googleClientId" type="text" inputmode="url" placeholder="Google OAuth Client ID" autocomplete="off" aria-label="Google OAuth Client ID">
+   <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect Google Drive &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button><button class="sync-secondary" id="downloadAll" type="button" disabled>Download all for offline (0)</button></div>
+   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Free Google Drive storage. Connect your Google account to create a VYBE Cloud Library folder and sync music across devices. Sign-in tokens stay in memory and are never saved in this browser.</p>
   </div>
   <details class="legacy-migration" id="legacyMigration">
    <summary>Move my existing PC library to Cloud · one time</summary>
    <div class="sync-fields">
     <input id="legacySyncUrl" type="url" inputmode="url" placeholder="Old home-PC HTTPS tunnel URL" autocomplete="url">
     <input id="legacySyncKey" type="password" placeholder="Old PC pairing key" autocomplete="off">
-    <div class="sync-actions"><button class="sync-secondary" id="migrateLegacy" type="button">Move PC library to Cloud</button></div>
-    <p class="sync-status" id="legacyMigrationStatus" role="status" aria-live="polite">Run this once while your home PC and old tunnel are online. It copies tracks and playlists to VYBE Cloud; it does not delete the PC originals.</p>
+    <div class="sync-actions"><button class="sync-secondary" id="migrateLegacy" type="button">Move PC library to Google Drive</button></div>
+    <p class="sync-status" id="legacyMigrationStatus" role="status" aria-live="polite">Optional one-time copy from the old PC library. The original PC files are not deleted.</p>
    </div>
   </details>
  </details>
@@ -220,6 +219,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  </section>
 </div>
 <audio id="audio" preload="metadata"></audio>
+<script src="https://accounts.google.com/gsi/client"></script>
 <script>
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
@@ -1439,6 +1439,565 @@ audio.addEventListener("ended",()=>moveTrack(1));
   navigator.serviceWorker.register("./sw.js",{scope:appScope}).then(()=>say("VYBE is ready. Your music library stays on this device.")).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
+
+/* -------------------------------------------------------------------------
+   VYBE Free Google Drive Cloud
+   Browser-only OAuth using the least-privilege drive.file scope.
+   No server credentials, refresh tokens, API key, billing account, or
+   Google OAuth client secret are stored in the app.
+   ------------------------------------------------------------------------- */
+const VYBE_GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const VYBE_GOOGLE_FOLDER_NAME = "VYBE Cloud Library";
+const VYBE_GOOGLE_FOLDER_MIME = "application/vnd.google-apps.folder";
+const VYBE_GOOGLE_DRIVE_API = "https://www.googleapis.com/drive/v3";
+const VYBE_GOOGLE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
+let vybeGoogleAccessToken = "";
+let vybeGoogleTokenExpiresAt = 0;
+let vybeGoogleTokenClient = null;
+let vybeGoogleTokenClientId = "";
+let vybeGoogleTokenPending = null;
+let vybeGoogleFolderId = "";
+let vybeGooglePlaylistFileId = "";
+
+function vybeGoogleTokenValid(){
+ return Boolean(vybeGoogleAccessToken && Date.now() < vybeGoogleTokenExpiresAt - 45000);
+}
+function hasSyncConfig(){
+ return vybeGoogleTokenValid() && Boolean(vybeGoogleFolderId);
+}
+function vybeGoogleClientId(){
+ const value=String(el("googleClientId")?.value||"").trim();
+ if(!value)throw new Error("Enter the Google OAuth Client ID first.");
+ if(!/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/.test(value)){
+  throw new Error("That does not look like a Google OAuth Client ID. It should end in .apps.googleusercontent.com.");
+ }
+ return value;
+}
+function vybeInitGoogleTokenClient(){
+ const clientId=vybeGoogleClientId();
+ if(!window.google?.accounts?.oauth2)throw new Error("Google sign-in did not load. Check your internet connection and reload VYBE.");
+ if(vybeGoogleTokenClient && vybeGoogleTokenClientId===clientId)return vybeGoogleTokenClient;
+ vybeGoogleTokenClientId=clientId;
+ vybeGoogleTokenClient=window.google.accounts.oauth2.initTokenClient({
+  client_id:clientId,
+  scope:VYBE_GOOGLE_DRIVE_SCOPE,
+  include_granted_scopes:true,
+  callback:(response)=>{
+   const pending=vybeGoogleTokenPending;
+   vybeGoogleTokenPending=null;
+   if(!pending)return;
+   if(response.error){
+    vybeGoogleAccessToken="";
+    vybeGoogleTokenExpiresAt=0;
+    pending.reject(new Error(response.error_description||response.error||"Google sign-in was not completed."));
+    return;
+   }
+   if(!response.access_token){
+    pending.reject(new Error("Google did not return an access token."));
+    return;
+   }
+   vybeGoogleAccessToken=response.access_token;
+   vybeGoogleTokenExpiresAt=Date.now()+Math.max(60,Number(response.expires_in)||3600)*1000;
+   pending.resolve(response);
+  },
+  error_callback:(error)=>{
+   const pending=vybeGoogleTokenPending;
+   vybeGoogleTokenPending=null;
+   if(pending)pending.reject(new Error(error?.message||"Google sign-in popup could not be opened. Allow popups for this site and try again."));
+  }
+ });
+ return vybeGoogleTokenClient;
+}
+function vybeRequestGoogleToken(){
+ const client=vybeInitGoogleTokenClient();
+ if(vybeGoogleTokenPending)throw new Error("A Google sign-in request is already in progress.");
+ return new Promise((resolve,reject)=>{
+  vybeGoogleTokenPending={resolve,reject};
+  try{client.requestAccessToken({});}
+  catch(error){vybeGoogleTokenPending=null;reject(error);}
+ });
+}
+async function vybeRequireGoogleToken(interactive=false){
+ if(vybeGoogleTokenValid())return;
+ if(!interactive)throw new Error("Your Google Drive session has expired. Press Connect Google Drive to sign in again.");
+ await vybeRequestGoogleToken();
+}
+async function vybeGoogleApi(path,options={}){
+ await vybeRequireGoogleToken(false);
+ const headers=new Headers(options.headers||{});
+ headers.set("Authorization","Bearer "+vybeGoogleAccessToken);
+ const response=await fetch(VYBE_GOOGLE_DRIVE_API+path,{...options,headers});
+ const text=await response.text();
+ let payload=null;
+ if(text){try{payload=JSON.parse(text);}catch{payload={message:text};}}
+ if(!response.ok){
+  if(response.status===401){vybeGoogleAccessToken="";vybeGoogleTokenExpiresAt=0;}
+  throw new Error(payload?.error?.message||payload?.message||("Google Drive request failed ("+response.status+")."));
+ }
+ return payload;
+}
+async function vybeGoogleDownloadBlob(fileId){
+ await vybeRequireGoogleToken(false);
+ const response=await fetch(VYBE_GOOGLE_DRIVE_API+"/files/"+encodeURIComponent(fileId)+"?alt=media",{
+  headers:{Authorization:"Bearer "+vybeGoogleAccessToken}
+ });
+ if(!response.ok){
+  if(response.status===401){vybeGoogleAccessToken="";vybeGoogleTokenExpiresAt=0;}
+  let message="Could not download this file from Google Drive ("+response.status+").";
+  try{const data=await response.json();message=data?.error?.message||message;}catch{}
+  throw new Error(message);
+ }
+ return response.blob();
+}
+async function vybeGoogleUploadBlob(blob,metadata,onProgress=null,existingFileId=null){
+ await vybeRequireGoogleToken(false);
+ const mime=blob.type||metadata.mimeType||"application/octet-stream";
+ const query="?uploadType=resumable&fields=id,name,mimeType,size,modifiedTime,appProperties";
+ const endpoint=VYBE_GOOGLE_UPLOAD_API+"/files"+(existingFileId?"/"+encodeURIComponent(existingFileId):"")+query;
+ const initResponse=await fetch(endpoint,{
+  method:existingFileId?"PATCH":"POST",
+  headers:{
+   Authorization:"Bearer "+vybeGoogleAccessToken,
+   "Content-Type":"application/json; charset=UTF-8",
+   "X-Upload-Content-Type":mime
+  },
+  body:JSON.stringify(metadata||{})
+ });
+ if(!initResponse.ok){
+  let message="Could not start the Google Drive upload ("+initResponse.status+").";
+  try{const data=await initResponse.json();message=data?.error?.message||message;}catch{}
+  if(initResponse.status===401){vybeGoogleAccessToken="";vybeGoogleTokenExpiresAt=0;}
+  throw new Error(message);
+ }
+ const uploadUrl=initResponse.headers.get("Location");
+ if(!uploadUrl)throw new Error("Google Drive did not provide an upload session URL. Check that the OAuth client is configured for the VYBE website origin.");
+ return new Promise((resolve,reject)=>{
+  const request=new XMLHttpRequest();
+  request.open("PUT",uploadUrl,true);
+  request.setRequestHeader("Authorization","Bearer "+vybeGoogleAccessToken);
+  request.setRequestHeader("Content-Type",mime);
+  // Google Drive resumable uploads require the byte range for this single-chunk PUT.
+  if(blob.size>0)request.setRequestHeader("Content-Range","bytes 0-"+(blob.size-1)+"/"+blob.size);
+  request.upload.onprogress=event=>{
+   if(event.lengthComputable&&typeof onProgress==="function")onProgress(event.loaded,event.total);
+  };
+  request.onload=()=>{
+   let result={};
+   try{result=JSON.parse(request.responseText||"{}");}catch{}
+   if(request.status<200||request.status>=300){
+    reject(new Error(result?.error?.message||"Google Drive upload failed ("+request.status+")."));
+    return;
+   }
+   resolve(result);
+  };
+  request.onerror=()=>reject(new Error("Network error while uploading to Google Drive. Check the connection."));
+  request.onabort=()=>reject(new Error("Google Drive upload was cancelled."));
+  request.send(blob);
+ });
+}
+async function vybeGoogleFindFolder(){
+ const params=new URLSearchParams({
+  q:"appProperties has { key='vybeKind' and value='folder-v1' } and mimeType='"+VYBE_GOOGLE_FOLDER_MIME+"' and trashed=false",
+  spaces:"drive",pageSize:"20",fields:"files(id,name,mimeType,appProperties)"
+ });
+ const result=await vybeGoogleApi("/files?"+params.toString());
+ const folders=Array.isArray(result?.files)?result.files:[];
+ return folders.find(item=>item.name===VYBE_GOOGLE_FOLDER_NAME)||folders[0]||null;
+}
+async function vybeGoogleEnsureFolder(){
+ if(vybeGoogleFolderId){
+  try{
+   const existing=await vybeGoogleApi("/files/"+encodeURIComponent(vybeGoogleFolderId)+"?fields=id,name,mimeType,trashed,appProperties");
+   if(existing&&!existing.trashed&&existing.mimeType===VYBE_GOOGLE_FOLDER_MIME)return existing;
+  }catch(error){console.debug("Saved VYBE Drive folder is unavailable; searching again.",error.message);}
+  vybeGoogleFolderId="";
+ }
+ let folder=await vybeGoogleFindFolder();
+ if(!folder){
+  folder=await vybeGoogleApi("/files?fields=id,name,mimeType,appProperties",{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({name:VYBE_GOOGLE_FOLDER_NAME,mimeType:VYBE_GOOGLE_FOLDER_MIME,appProperties:{vybeKind:"folder-v1"}})
+  });
+ }
+ if(!folder?.id)throw new Error("Google Drive did not create the VYBE Cloud Library folder.");
+ vybeGoogleFolderId=folder.id;
+ localStorage.setItem("vybeGoogleDriveFolderId",vybeGoogleFolderId);
+ return folder;
+}
+async function vybeGoogleListFolderFiles(){
+ await vybeGoogleEnsureFolder();
+ const files=[];
+ let pageToken="";
+ do{
+  const params=new URLSearchParams({
+   q:"'"+vybeGoogleFolderId+"' in parents and trashed=false",
+   spaces:"drive",pageSize:"1000",
+   fields:"nextPageToken,files(id,name,mimeType,size,modifiedTime,appProperties)"
+  });
+  if(pageToken)params.set("pageToken",pageToken);
+  const result=await vybeGoogleApi("/files?"+params.toString());
+  if(Array.isArray(result?.files))files.push(...result.files);
+  pageToken=result?.nextPageToken||"";
+ }while(pageToken);
+ return files;
+}
+function vybeRemoteTrackFromFile(file){
+ const props=file.appProperties||{};
+ return {
+  id:file.id,
+  name:props.vybeTitle||String(file.name||"Untitled").replace(/\.[^.]+$/,""),
+  filename:file.name||"audio",
+  artist:props.vybeArtist||"Local audio",
+  content_type:file.mimeType||"application/octet-stream",
+  size:Number(file.size||0),
+  added_at:file.modifiedTime||null
+ };
+}
+async function vybeGoogleFindPlaylistFile(files=null){
+ const items=files||await vybeGoogleListFolderFiles();
+ return items.find(item=>item.appProperties?.vybeKind==="playlists-v1")||null;
+}
+async function vybeGoogleReadPlaylists(files=null){
+ const playlistFile=await vybeGoogleFindPlaylistFile(files);
+ if(!playlistFile)return {file:null,playlists:[]};
+ vybeGooglePlaylistFileId=playlistFile.id;
+ try{
+  const blob=await vybeGoogleDownloadBlob(playlistFile.id);
+  const data=JSON.parse(await blob.text());
+  return {file:playlistFile,playlists:Array.isArray(data.playlists)?data.playlists:[]};
+ }catch(error){throw new Error("The shared VYBE playlist file could not be read: "+error.message);}
+}
+async function vybeGoogleWritePlaylists(playlists,existingFile=null){
+ const content=JSON.stringify({version:1,updated_at:Date.now(),playlists:playlists});
+ const blob=new Blob([content],{type:"application/json"});
+ const metadata=existingFile?{}:{
+  name:"VYBE Playlists.json",mimeType:"application/json",parents:[vybeGoogleFolderId],
+  appProperties:{vybeKind:"playlists-v1"}
+ };
+ const result=await vybeGoogleUploadBlob(blob,metadata,null,existingFile?.id||null);
+ vybeGooglePlaylistFileId=result.id;
+ return result;
+}
+async function vybeGoogleUploadTrackBlob(blob,title,artist,filename,onProgress=null,extraAppProperties={}){
+ await vybeGoogleEnsureFolder();
+ const safeFilename=String(filename||title||"VYBE track").replace(/[\/\\]/g,"_").slice(0,240);
+ const metadata={
+  name:safeFilename||"VYBE track",
+  mimeType:blob.type||"application/octet-stream",
+  parents:[vybeGoogleFolderId],
+  appProperties:{
+   vybeKind:"track-v1",
+   vybeTitle:String(title||"Untitled").slice(0,120),
+   vybeArtist:String(artist||"Local audio").slice(0,120),
+   ...extraAppProperties
+  }
+ };
+ return vybeGoogleUploadBlob(blob,metadata,onProgress,null);
+}
+async function vybeGoogleListTracks(){
+ const files=await vybeGoogleListFolderFiles();
+ return files.filter(file=>file.appProperties?.vybeKind==="track-v1").map(vybeRemoteTrackFromFile);
+}
+async function uploadLocalTrack(track,onProgress=null){
+ if(!track?.blob)return false;
+ if(track.cloudId&&remoteTracks.some(item=>item.id===track.cloudId))return false;
+ const result=await vybeGoogleUploadTrackBlob(track.blob,track.name,track.artist||"Local audio",track.filename||track.name+".mp3",onProgress);
+ if(!result?.id)throw new Error("Google Drive returned no file ID for the uploaded track.");
+ track.cloudId=result.id;
+ await dbRequest("readwrite",store=>store.put(track),TRACK_STORE);
+ const current=library.find(item=>item.id===track.id);
+ if(current)current.cloudId=result.id;
+ const remote=vybeRemoteTrackFromFile({...result,appProperties:result.appProperties||{
+  vybeTitle:track.name,vybeArtist:track.artist||"Local audio",vybeKind:"track-v1"
+ }});
+ if(!remoteTracks.some(item=>item.id===remote.id))remoteTracks.push(remote);
+ return true;
+}
+async function uploadTracksWithProgress(tracks,context="Sync"){
+ const pending=tracks.filter(track=>track.blob&&(!track.cloudId||!remoteTracks.some(item=>item.id===track.cloudId))&&track.source!=="audius"&&track.source!=="openverse");
+ let uploaded=0;const failed=[];
+ if(!pending.length){setOperationProgress("No pending uploads · checking Google Drive…",85);return {uploaded,failed,attempted:0};}
+ for(let index=0;index<pending.length;index++){
+  const track=pending[index],prefix=context==="Import"?"Importing":"Uploading";
+  const update=(loaded=0,total=1)=>{
+   const fraction=total>0?Math.max(0,Math.min(1,loaded/total)):0;
+   const percent=((index+fraction)/pending.length)*100;
+   const label=prefix+" "+(index+1)+" of "+pending.length+" · "+track.name;
+   setOperationProgress(label,percent);say(label);
+  };
+  update();
+  try{await uploadLocalTrack(track,(loaded,total)=>update(loaded,total));uploaded++;}
+  catch(error){failed.push({name:track.name,message:error.message});console.warn("VYBE Google Drive upload failed:",track.name,error);}
+  setOperationProgress(prefix+" "+(index+1)+" of "+pending.length+" complete",((index+1)/pending.length)*100);
+ }
+ return {uploaded,failed,attempted:pending.length};
+}
+async function fetchRemoteTracks(){
+ await vybeGoogleEnsureFolder();
+ remoteTracks=await vybeGoogleListTracks();
+ const downloadButton=el("downloadAll");
+ if(downloadButton){
+  const alreadySaved=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
+  const pending=remoteTracks.filter(track=>!alreadySaved.has(track.id)).length;
+  downloadButton.disabled=pending===0||downloadAllInProgress;
+  downloadButton.textContent="Download all for offline ("+pending+")";
+ }
+ render();
+ return remoteTracks;
+}
+async function syncPlaylists(){
+ if(!hasSyncConfig())return;
+ const files=await vybeGoogleListFolderFiles();
+ const stored=await vybeGoogleReadPlaylists(files);
+ const knownRemote=new Set(remoteTracks.map(track=>track.id));
+ const outgoing=playlistRecords.map(playlist=>{
+  const canonical=(playlist.trackIds||[]).map(id=>{
+   const local=library.find(track=>track.id===id||track.cloudId===id);
+   return local&&local.cloudId?local.cloudId:id;
+  }).filter(id=>knownRemote.has(id));
+  return {id:playlist.id,name:playlist.name,track_ids:[...new Set(canonical)],
+   updated_at:Number(playlist.updatedAt||playlist.createdAt||Date.now()),
+   deleted_at:playlist.deletedAt?Number(playlist.deletedAt):null};
+ });
+ const mergedById=new Map();
+ for(const remote of stored.playlists){
+  if(!remote||!remote.id)continue;
+  mergedById.set(remote.id,{id:remote.id,name:remote.name||"Playlist",
+   track_ids:Array.isArray(remote.track_ids)?remote.track_ids:[],
+   updated_at:Number(remote.updated_at||0),deleted_at:remote.deleted_at?Number(remote.deleted_at):null});
+ }
+ for(const local of outgoing){
+  const previous=mergedById.get(local.id);
+  if(!previous){mergedById.set(local.id,local);continue;}
+  const localIsNewer=Number(local.updated_at||0)>=Number(previous.updated_at||0);
+  const deletedValues=[local.deleted_at,previous.deleted_at].filter(Boolean).map(Number);
+  mergedById.set(local.id,{
+   id:local.id,name:localIsNewer?local.name:previous.name,
+   track_ids:[...new Set([...(previous.track_ids||[]),...(local.track_ids||[])])],
+   updated_at:Math.max(Number(local.updated_at||0),Number(previous.updated_at||0)),
+   deleted_at:deletedValues.length?Math.max(...deletedValues):null
+  });
+ }
+ const merged=[...mergedById.values()];
+ await vybeGoogleWritePlaylists(merged,stored.file);
+ for(const remote of merged){
+  const local=playlistRecords.find(item=>item.id===remote.id)||{id:remote.id,createdAt:Date.now(),favorite:false};
+  local.name=remote.name;local.trackIds=(remote.track_ids||[]).slice();
+  local.updatedAt=Number(remote.updated_at||Date.now());
+  local.deletedAt=remote.deleted_at?Number(remote.deleted_at):null;
+  await dbRequest("readwrite",store=>store.put(local),PLAYLIST_STORE);
+ }
+ await refresh();
+}
+async function apiRequest(path,options={}){
+ await vybeRequireGoogleToken(false);
+ if(path==="/api/vybe/health")return {ok:true,storage:"google-drive"};
+ if(path==="/api/vybe/tracks"&&(!options.method||options.method==="GET"))return {tracks:await vybeGoogleListTracks()};
+ const match=path.match(/^\/api\/vybe\/tracks\/([^/]+)$/);
+ if(match&&String(options.method||"GET").toUpperCase()==="DELETE"){
+  await vybeGoogleApi("/files/"+encodeURIComponent(decodeURIComponent(match[1])),{method:"DELETE"});
+  return null;
+ }
+ throw new Error("This VYBE cloud action is not available in the Google Drive storage mode.");
+}
+async function uploadTrackRequest(data,onProgress=null){
+ const file=data.get("file");
+ if(!(file instanceof Blob))throw new Error("The selected audio file is missing.");
+ const title=String(data.get("name")||"Untitled"),artist=String(data.get("artist")||"Local audio");
+ const result=await vybeGoogleUploadTrackBlob(file,title,artist,file.name||title+".mp3",onProgress);
+ return {track:{id:result.id,name:title,artist:artist}};
+}
+async function syncAll(){
+ const clientId=vybeGoogleClientId();
+ localStorage.setItem("vybeGoogleClientId",clientId);
+ if(syncInProgress){say("A sync is already running.");return;}
+ syncInProgress=true;el("connectSync").disabled=true;el("syncNow").disabled=true;
+ try{
+  await vybeRequireGoogleToken(true);
+  setOperationProgress("Opening your Google Drive library…",5);
+  await vybeGoogleEnsureFolder();
+  const result=await uploadTracksWithProgress(library,"Sync");
+  setOperationProgress("Refreshing Google Drive library and playlists…",94);
+  await fetchRemoteTracks();await syncPlaylists();
+  const failureText=result.failed.length?" · "+result.failed.length+" upload(s) failed":"";
+  const summary="Google Drive connected · "+remoteTracks.length+" shared tracks · "+result.uploaded+" uploaded from this device"+failureText+".";
+  el("syncStatus").textContent=summary+" Stored in your Google Drive account.";
+  say(summary);setOperationProgress("Google Drive sync complete · "+remoteTracks.length+" shared tracks"+failureText,100);
+ }catch(error){
+  setOperationProgress("Sync failed · "+error.message,0);
+  el("syncStatus").textContent=error.message;
+  throw error;
+ }finally{syncInProgress=false;el("connectSync").disabled=false;el("syncNow").disabled=false;}
+}
+async function connectSync(){
+ try{
+  const clientId=vybeGoogleClientId();localStorage.setItem("vybeGoogleClientId",clientId);
+  el("connectSync").disabled=true;el("connectSync").textContent="Connecting…";
+  await syncAll();
+ }catch(error){say(error.message);el("syncStatus").textContent=error.message;}
+ finally{el("connectSync").disabled=false;el("connectSync").textContent="Connect Google Drive & Sync";}
+}
+async function restoreSync(){
+ const clientId=localStorage.getItem("vybeGoogleClientId")||"";
+ if(el("googleClientId"))el("googleClientId").value=clientId;
+ vybeGoogleFolderId=localStorage.getItem("vybeGoogleDriveFolderId")||"";
+ const savedLegacyUrl=localStorage.getItem("vybeLegacySyncUrl")||localStorage.getItem("vybeSyncUrl")||"";
+ const savedLegacyKey=localStorage.getItem("vybeLegacySyncKey")||localStorage.getItem("vybeSyncKey")||"";
+ if(el("legacySyncUrl"))el("legacySyncUrl").value=savedLegacyUrl;
+ if(el("legacySyncKey"))el("legacySyncKey").value=savedLegacyKey;
+ if(savedLegacyUrl&&savedLegacyKey){el("syncPanel").open=true;el("legacyMigration").open=true;}
+ if(clientId){
+  el("syncPanel").open=true;
+  el("syncStatus").textContent="Google OAuth Client ID saved on this device. Press Connect Google Drive & Sync to authorize and refresh the shared library.";
+ }else{
+  el("syncStatus").textContent="Add your Google OAuth Client ID, then connect. Access tokens stay in memory and are not saved on this device.";
+ }
+ window.setInterval(async()=>{
+  if(document.visibilityState!=="visible"||!hasSyncConfig())return;
+  try{await fetchRemoteTracks();await syncPlaylists();}
+  catch(error){console.debug("VYBE Drive background refresh:",error.message);}
+ },60000);
+ window.addEventListener("focus",async()=>{
+  if(hasSyncConfig()){
+   try{await fetchRemoteTracks();await syncPlaylists();}
+   catch(error){console.debug("VYBE Drive focus refresh:",error.message);}
+  }
+ });
+}
+async function playTrack(id,queueIds=null){
+ if(Array.isArray(queueIds))playbackQueueIds=queueIds.slice();
+ const local=library.find(track=>track.id===id);
+ if(local){
+  if(currentURL)URL.revokeObjectURL(currentURL);
+  audio.pause();currentURL=URL.createObjectURL(local.blob);currentId=id;audio.src=currentURL;el("progress").value=0;
+  audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(()=>say("Tap play again to start this track."));
+  el("nowTitle").textContent=local.name;el("nowArtist").textContent=local.artist||"Local audio";return;
+ }
+ const remote=remoteTracks.find(track=>track.id===id);
+ if(!remote){say("Track not found. Sync the library and try again.");return;}
+ try{
+  await vybeRequireGoogleToken(false);
+  say("Loading "+remote.name+" from Google Drive…");
+  const blob=await vybeGoogleDownloadBlob(id);
+  if(currentURL)URL.revokeObjectURL(currentURL);
+  currentURL=URL.createObjectURL(blob);currentId=id;audio.pause();audio.src=currentURL;el("progress").value=0;
+  audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this track."));
+  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Google Drive";
+ }catch(error){say("Cannot play this Google Drive track: "+error.message);}
+}
+async function downloadRemote(id,batch=null){
+ const remote=remoteTracks.find(track=>track.id===id);if(!remote)return false;
+ const updateProgress=(percent,label)=>{
+  const overall=batch?((batch.index+Math.max(0,Math.min(100,percent))/100)/batch.total)*100:percent;
+  const prefix=batch?"Downloading "+(batch.index+1)+" of "+batch.total+" · ":"";
+  setOperationProgress(prefix+label,overall);say(prefix+label+(percent<100?" · "+Math.round(percent)+"%":""));
+ };
+ try{
+  await vybeRequireGoogleToken(false);updateProgress(0,"Preparing "+remote.name);
+  const blob=await vybeGoogleDownloadBlob(id);
+  const extension=({"audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac","audio/wav":".wav","audio/x-wav":".wav","audio/ogg":".ogg","audio/flac":".flac","audio/x-flac":".flac"})[blob.type||remote.content_type]||((remote.filename||"").match(/\.[A-Za-z0-9]{1,5}$/)||[".mp3"])[0];
+  const local={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),cloudId:id,name:remote.name,
+   filename:remote.filename||remote.name+extension,artist:remote.artist||"Local audio",blob:blob,favorite:false,addedAt:Date.now()};
+  updateProgress(99,"Saving "+remote.name);
+  await dbRequest("readwrite",store=>store.put(local),TRACK_STORE);await refresh();
+  updateProgress(100,"Saved offline · "+remote.name);return true;
+ }catch(error){say("Offline download failed: "+remote.name+" · "+error.message);setOperationProgress("Download failed · "+remote.name+": "+error.message,0);return false;}
+}
+async function downloadAllRemote(){
+ if(downloadAllInProgress)return;
+ try{await vybeRequireGoogleToken(true);await vybeGoogleEnsureFolder();}
+ catch(error){say(error.message);return;}
+ const alreadySaved=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
+ const pending=remoteTracks.filter(track=>!alreadySaved.has(track.id));
+ if(!pending.length){say("All shared tracks are already saved on this device.");setOperationProgress("All shared tracks are already available offline.",100);return;}
+ if(!confirm("Download "+pending.length+" shared track(s) from Google Drive to this device for offline playback? This uses local device storage."))return;
+ downloadAllInProgress=true;el("downloadAll").disabled=true;
+ let saved=0,failed=0;
+ try{
+  for(let index=0;index<pending.length;index++){
+   const ok=await downloadRemote(pending[index].id,{index,total:pending.length});
+   if(ok)saved++;else failed++;
+   el("downloadAll").textContent="Downloading "+(index+1)+"/"+pending.length+"…";
+  }
+  await refresh();
+  const summary="Offline download complete · "+saved+" saved · "+failed+" failed.";
+  say(summary);setOperationProgress(summary,100);
+ }finally{
+  downloadAllInProgress=false;
+  const already=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
+  const count=remoteTracks.filter(track=>!already.has(track.id)).length;
+  el("downloadAll").disabled=count===0;
+  el("downloadAll").textContent="Download all for offline ("+count+")";
+ }
+}
+async function migrateLegacyLibrary(){
+ const sourceBase=legacySyncBase(),sourceKey=el("legacySyncKey").value.trim();
+ if(!sourceKey)throw new Error("Enter the old PC pairing key.");
+ const button=el("migrateLegacy");button.disabled=true;button.textContent="Migrating…";
+ localStorage.setItem("vybeLegacySyncUrl",sourceBase);localStorage.setItem("vybeLegacySyncKey",sourceKey);
+ try{
+  await vybeRequireGoogleToken(true);await vybeGoogleEnsureFolder();
+  setOperationProgress("Checking the old PC library…",0);
+  const pcHealth=await legacyApiRequest("/api/vybe/health");
+  if(!pcHealth?.ok)throw new Error("The old PC library did not respond.");
+  const localUpload=await uploadTracksWithProgress(library,"Cloud migration");
+  const sourceResult=await legacyApiRequest("/api/vybe/tracks");
+  const sourceTracks=Array.isArray(sourceResult?.tracks)?sourceResult.tracks:[];
+  const idMap=new Map();let migrated=0,failed=localUpload.failed.length;
+  for(let index=0;index<sourceTracks.length;index++){
+   const track=sourceTracks[index],label="Moving "+(index+1)+" of "+sourceTracks.length+" · "+track.name;
+   try{
+    const sourceId=String(track.id).slice(0,120);
+    const query=new URLSearchParams({
+     q:"'"+vybeGoogleFolderId+"' in parents and appProperties has { key='vybeSourceId' and value='"+sourceId.replace(/'/g,"\\'")+"' } and trashed=false",
+     spaces:"drive",pageSize:"5",fields:"files(id,name,mimeType,appProperties)"
+    });
+    const existingResult=await vybeGoogleApi("/files?"+query.toString());
+    let savedFile=existingResult?.files?.[0]||null;
+    if(!savedFile){
+     const token=await legacyApiRequest("/api/vybe/tracks/"+encodeURIComponent(track.id)+"/play-token");
+     const audioUrl=sourceBase+"/api/vybe/tracks/"+encodeURIComponent(track.id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
+     const blob=await downloadAudioRequest(audioUrl,(loaded,total)=>{
+      if(total>0)setOperationProgress(label+" · downloading",((index+loaded/total)/Math.max(1,sourceTracks.length))*72);
+     });
+     const extension=({"audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac","audio/wav":".wav","audio/x-wav":".wav","audio/ogg":".ogg","audio/flac":".flac","audio/x-flac":".flac"})[(track.content_type||blob.type||"").toLowerCase()]||".mp3";
+     savedFile=await vybeGoogleUploadTrackBlob(blob,track.name||"Untitled",track.artist||"Local audio",
+      String(track.name||"VYBE track").replace(/\.[A-Za-z0-9]{1,5}$/,"")+extension,
+      (loaded,total)=>{if(total>0)setOperationProgress(label+" · uploading",((index+loaded/total)/Math.max(1,sourceTracks.length))*88);},
+      {vybeSourceId:sourceId});
+    }
+    idMap.set(track.id,savedFile.id);migrated++;
+   }catch(error){failed++;console.warn("VYBE PC migration failed for",track.name,error);}
+   setOperationProgress("Transferred "+migrated+" of "+sourceTracks.length+" PC tracks",sourceTracks.length?((index+1)/sourceTracks.length)*90:90);
+  }
+  const sourcePlaylistsResult=await legacyApiRequest("/api/vybe/playlists/sync",{
+   method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playlists:[]})
+  });
+  await fetchRemoteTracks();
+  const driveIds=new Set(remoteTracks.map(track=>track.id));
+  for(const item of (Array.isArray(sourcePlaylistsResult?.playlists)?sourcePlaylistsResult.playlists:[])){
+   const mapped=[...new Set((Array.isArray(item.track_ids)?item.track_ids:[]).map(id=>idMap.get(id)||(driveIds.has(id)?id:null)).filter(Boolean))];
+   const existing=playlistRecords.find(playlist=>playlist.id===item.id);
+   const record=existing||{id:item.id,createdAt:Date.now(),favorite:false};
+   record.name=item.name||record.name||"Playlist";
+   record.trackIds=[...new Set([...(record.trackIds||[]),...mapped])];
+   record.updatedAt=Math.max(Number(record.updatedAt||0),Number(item.updated_at||Date.now()));
+   record.deletedAt=item.deleted_at?Number(item.deleted_at):record.deletedAt||null;
+   await dbRequest("readwrite",store=>store.put(record),PLAYLIST_STORE);
+  }
+  for(const local of library){
+   const mapped=idMap.get(local.cloudId)||idMap.get(local.id);
+   if(mapped&&local.blob){local.cloudId=mapped;await dbRequest("readwrite",store=>store.put(local),TRACK_STORE);}
+  }
+  await refresh();await syncPlaylists();
+  const summary="PC migration finished · "+migrated+" PC tracks copied · "+failed+" failed · playlists merged. Original PC files remain unchanged.";
+  el("legacyMigrationStatus").textContent=summary;setOperationProgress(summary,100);say(summary);
+ }catch(error){
+  el("legacyMigrationStatus").textContent="Migration paused: "+error.message;
+  setOperationProgress("Migration paused · "+error.message,0);say("PC library migration failed: "+error.message);
+ }finally{button.disabled=false;button.textContent="Move PC library to Google Drive";}
+}
+
 </script>
 </body>
 </html>
