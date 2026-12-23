@@ -915,7 +915,7 @@ async function playTrack(id,queueIds=null){
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this cloud track."));
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from your PC";
- }catch(error){say("Cannot reach VYBE Cloud: "+error.message);}
+ }catch(error){say("Cannot reach ULTRON on your PC: "+error.message);}
 }
 function downloadAudioRequest(url,onProgress){
  return new Promise((resolve,reject)=>{
@@ -929,7 +929,7 @@ function downloadAudioRequest(url,onProgress){
    if(request.status<200||request.status>=300){reject(new Error("Download failed ("+request.status+")."));return;}
    resolve(request.response);
   };
-  request.onerror=()=>reject(new Error("Network error while downloading from VYBE Cloud. Check the connection."));
+  request.onerror=()=>reject(new Error("Network error while downloading from the PC library. Check the connection."));
   request.onabort=()=>reject(new Error("Download was cancelled."));
   request.send();
  });
@@ -965,11 +965,11 @@ async function downloadRemote(id,batch=null){
 let downloadAllInProgress=false;
 async function downloadAllRemote(){
  if(downloadAllInProgress)return;
- if(!hasSyncConfig()){say("Connect to VYBE Cloud before downloading shared tracks.");return;}
+ if(!hasSyncConfig()){say("Connect to ULTRON before downloading shared tracks.");return;}
  const alreadySaved=new Set(library.filter(track=>track.blob&&track.cloudId).map(track=>track.cloudId));
  const pending=remoteTracks.filter(track=>!alreadySaved.has(track.id));
  if(!pending.length){
-  say("All shared VYBE Cloud tracks are already saved on this device.");
+  say("All shared PC tracks are already saved on this device.");
   setOperationProgress("All shared tracks are already available offline.",100);
   return;
  }
@@ -1036,7 +1036,7 @@ function normaliseApiBase(value,label){
  if(parsed.pathname && parsed.pathname!=="/")throw new Error("Enter only the base address, without /api/vybe.");
  return parsed.origin;
 }
-function syncBase(){return normaliseApiBase(el("syncUrl").value,"VYBE Cloud");}
+function syncBase(){return normaliseApiBase(el("syncUrl").value,"ULTRON PC tunnel");}
 async function apiRequest(path,options={}){
  return apiRequestAt(syncBase(),el("syncKey").value.trim(),path,options);
 }
@@ -1053,7 +1053,7 @@ function uploadTrackRequest(data,onProgress,targetBase=syncBase(),targetKey=el("
    if(request.status<200||request.status>=300){reject(new Error(payload.detail||"Upload failed ("+request.status+")."));return;}
    resolve(payload);
   };
-  request.onerror=()=>reject(new Error("Network error while uploading to VYBE Cloud. Check the connection."));
+  request.onerror=()=>reject(new Error("Network error while uploading to ULTRON on your PC. Check the connection."));
   request.onabort=()=>reject(new Error("Upload was cancelled."));
   request.send(data);
  });
@@ -1077,7 +1077,7 @@ async function uploadTracksWithProgress(tracks,context="Sync"){
  const pending=tracks.filter(track=>track.pendingCloudUpload===true&&track.blob&&!track.cloudId&&track.source!=="audius"&&track.source!=="openverse");
  let uploaded=0;const failed=[];
  if(!pending.length){
-  setOperationProgress("No pending uploads · checking shared library…",85);
+  setOperationProgress("No new imports waiting to upload.",85);
   return {uploaded,failed,attempted:0};
  }
  for(let index=0;index<pending.length;index++){
