@@ -541,7 +541,7 @@ function openTrackMenu(track,playlistContext=null){
 }
 function queueTracksForCurrentView(){
  let items=allTracks();
- const query=el("search").value.trim().toLowerCase();
+ const query=view==="Search"?el("search").value.trim().toLowerCase():"";
  if(query)items=items.filter(t=>(t.name+" "+(t.artist||"")).toLowerCase().includes(query));
  if(view==="Favourites")items=items.filter(t=>t.favorite);
  return items;
@@ -575,7 +575,9 @@ function renderPlaylistPage(root){
  root.append(grid);
 }
 function render(){
- const query=el("search").value.trim().toLowerCase();
+ // Search text filters tracks only on the Search page. It must never hide
+ // offline tracks when the user opens Home, Your Library, or Favourites.
+ const query=view==="Search"?el("search").value.trim().toLowerCase():"";
  const isExplore=view==="Explore";
  document.body.classList.toggle("explore-mode",isExplore);
  el("syncPanel").hidden=isExplore;
@@ -904,7 +906,14 @@ async function importFiles(files){
  if(added && hasSyncConfig()){
   const result=await uploadTracksWithProgress(imported,"Import");
   try{await fetchRemoteTracks();await syncPlaylists();}
-  catch(error){say("Saved locally; shared-library refresh failed: "+error.message);setOperationProgress("Upload finished; refresh failed: "+error.message,100);return;}
+  catch(error){
+   // A PC/tunnel refresh failure must not make a successful local import
+   // appear missing. Reload the local IndexedDB library and show it anyway.
+   await refresh();
+   say("Saved on this device. ULTRON sync could not refresh: "+error.message);
+   setOperationProgress("Saved locally · PC sync refresh failed: "+error.message,100);
+   return;
+  }
   say(result.failed.length
    ? added+" track(s) saved locally · "+result.uploaded+" synced · "+result.failed.length+" failed."
    : added+" track(s) saved and synced to your PC library.");
