@@ -1038,6 +1038,7 @@ function normaliseApiBase(value,label){
  return parsed.origin;
 }
 function syncBase(){return normaliseApiBase(el("syncUrl").value,"ULTRON PC tunnel");}
+function hasSyncConfig(){return Boolean(el("syncUrl").value.trim()&&el("syncKey").value.trim());}
 async function apiRequestAt(base,key,path,options={}){
  if(!key)throw new Error("Enter the VYBE pairing key printed by ULTRON on your PC.");
  const headers=new Headers(options.headers||{});
