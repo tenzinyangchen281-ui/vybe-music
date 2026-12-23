@@ -22,6 +22,10 @@ body.explore-mode .heading{margin-top:8px}
 body.explore-mode #tracks{min-height:180px}
 .sync-panel[hidden],.hero[hidden],#operationProgress[hidden]{display:none!important}
 body.explore-mode #status{display:none!important}.search{width:min(440px,70%);min-height:54px;padding:15px 20px;border-radius:30px;background:#1b1721;border:1px solid #554761;color:#fff;caret-color:var(--purple);font-size:17px;line-height:1.35;outline:none;appearance:none;-webkit-appearance:none;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 28px)}.search:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(189,140,255,.17)}.tagline{font-size:10px;letter-spacing:2px;color:var(--muted)}.hero{background:linear-gradient(110deg,#3a2652,#17131f);border:1px solid #49335f;border-radius:23px;padding:34px;margin-bottom:30px;display:flex;justify-content:space-between;align-items:center;min-height:220px;overflow:hidden}.eyebrow{font-size:10px;letter-spacing:3px;color:#d9bdff}.hero h1{font-size:clamp(30px,4vw,47px);margin:16px 0 8px;letter-spacing:-1.6px}.hero p{color:#c6b8d5;margin:0}.hero-mark{font-size:100px;color:#dfc7ff;opacity:.8;margin-right:24px;text-shadow:0 0 35px #bd8cff}.heading{display:flex;justify-content:space-between;align-items:center}.heading h2{font-size:19px}.count{font-size:12px;color:var(--muted)}.track{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid transparent;border-radius:13px;background:rgba(22,19,29,.92);margin:8px 0}.track:hover{border-color:#443450;background:#201a29}.cover{width:45px;height:45px;border-radius:10px;background:linear-gradient(140deg,#493060,#21172e);display:grid;place-items:center;color:#e0c5ff;flex-shrink:0;font-size:21px}.info{flex:1;min-width:0}.info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.info small{display:block;color:var(--muted);margin-top:5px}.track button{background:transparent;border:0;color:#d7c6ec;font-size:19px;padding:8px}.track .heart{color:#d39cff}.empty{text-align:center;background:var(--panel);padding:34px 20px;color:#aaa0b5;border-radius:14px;line-height:1.6}.empty b{color:#eee}.player{position:fixed;bottom:0;left:0;right:0;min-height:92px;background:rgba(23,21,28,.97);backdrop-filter:blur(16px);border-top:1px solid #393140;display:flex;align-items:center;padding:12px 22px;gap:18px;z-index:5;padding-bottom:max(12px,env(safe-area-inset-bottom))}.now{width:25%;min-width:0}.now strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.now small{color:var(--muted)}.controls{flex:1;display:flex;align-items:center;justify-content:center;gap:16px}.controls button{background:transparent;border:0;color:white;font-size:20px}.controls .play{background:var(--purple);color:#160d22;border-radius:50%;width:43px;height:43px}.progress-wrap{width:min(360px,35%);display:flex;align-items:center}.progress{width:100%;accent-color:var(--purple)}.volume{width:90px;accent-color:var(--purple)}.status{font-size:11px;color:var(--muted);min-height:18px;margin:10px 2px}.hide{display:none!important}
+.offline-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 11px;border:1px solid #342b40;border-radius:11px;background:rgba(20,18,27,.72)}
+.offline-tools small{color:var(--muted);font-size:11px;line-height:1.45}
+.offline-tools button{border:1px solid #574668;border-radius:20px;background:#30283b;color:#eadbff;padding:8px 11px;font-size:11px;font-weight:700;white-space:nowrap}
+.offline-tools button:disabled{opacity:.55;cursor:default}
 .sync-panel{background:rgba(20,18,27,.95);border:1px solid #393140;border-radius:14px;margin:0 0 22px;padding:13px 16px}
 .sync-panel summary{cursor:pointer;font-size:13px;font-weight:700;color:#e6d7f8;list-style:none}
 .sync-panel summary::-webkit-details-marker{display:none}
@@ -171,6 +175,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <section class="hero"><div><div class="eyebrow">WELCOME TO YOUR SOUND</div><h1>Music without limits.</h1><p>Your library. Your playlists. Your VYBE.</p><button class="import" id="heroImport">Import your music</button></div><div class="hero-mark">♫</div></section>
  <div class="heading"><h2 id="viewTitle">Your library</h2><span class="count" id="count">Loading…</span></div>
  <div class="status" id="status" role="status" aria-live="polite"></div>
+ <div class="offline-tools"><small id="offlineStorageStatus" role="status" aria-live="polite">Checking offline music stored on this device…</small><button id="protectOfflineStorage" type="button">Protect offline music</button></div>
  <div id="tracks"></div>
  <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden>
 </main>
@@ -225,6 +230,43 @@ function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stri
 const audio=document.getElementById("audio");
 const el=id=>document.getElementById(id);
 function say(message){el("status").textContent=message;}
+function formatStorageSize(bytes){
+ const value=Number(bytes)||0;
+ if(value<1024)return value+" B";
+ if(value<1024*1024)return (value/1024).toFixed(1)+" KB";
+ if(value<1024*1024*1024)return (value/(1024*1024)).toFixed(1)+" MB";
+ return (value/(1024*1024*1024)).toFixed(2)+" GB";
+}
+async function updateOfflineStorageStatus(){
+ const saved=library.filter(track=>track.blob&&typeof track.blob.size==="number"&&track.blob.size>0);
+ const bytes=saved.reduce((sum,track)=>sum+(Number(track.blob.size)||0),0);
+ let protection="";
+ try{
+  if(navigator.storage&&typeof navigator.storage.persisted==="function"){
+   const persistent=await navigator.storage.persisted();
+   protection=persistent?" · browser storage protection on":" · browser storage protection not granted";
+  }
+ }catch{}
+ const mode=navigator.onLine?"Offline-ready":"Offline mode";
+ const count=saved.length+" track"+(saved.length===1?"":"s")+" saved on this device";
+ const size=bytes?" · "+formatStorageSize(bytes):"";
+ const node=el("offlineStorageStatus");
+ if(node)node.textContent=mode+" · "+count+size+protection;
+}
+async function protectOfflineStorage(){
+ try{
+  if(!navigator.storage||typeof navigator.storage.persist!=="function"){
+   say("This browser does not support persistent-storage protection. Your saved tracks remain local; keep the original audio files backed up.");
+   return;
+  }
+  const already=typeof navigator.storage.persisted==="function"&&await navigator.storage.persisted();
+  const granted=already||await navigator.storage.persist();
+  say(granted
+   ?"VYBE storage protection is enabled. Your offline tracks remain on this device."
+   :"This browser did not grant persistent-storage protection. Your tracks are still saved, but the browser may clear site data under storage pressure. Keep a backup of the originals.");
+  await updateOfflineStorageStatus();
+ }catch(error){say("Could not request storage protection: "+error.message);}
+}
 function setOperationProgress(label,percent=0,visible=true){
  const panel=el("operationProgress");if(!panel)return;
  const safe=Math.max(0,Math.min(100,Number(percent)||0));
@@ -267,6 +309,7 @@ async function refresh(){
  playlistRecords=results[1]||[];
  playlists=playlistRecords.filter(p=>!p.deletedAt);
  render();
+ updateOfflineStorageStatus();
 }
 function button(label,cls,action){
  const b=document.createElement("button");
@@ -900,13 +943,20 @@ async function playTrack(id,queueIds=null){
  if(Array.isArray(queueIds))playbackQueueIds=queueIds.slice();
  const local=library.find(x=>x.id===id);
  if(local){
+  const blob=local.blob;
+  if(!blob||typeof blob.size!=="number"||blob.size<=0){
+   if(!navigator.onLine){say("This track has no playable offline copy on this device. Reconnect to ULTRON and download it again.");return;}
+   say("The saved audio file is missing or empty. Re-import the original audio file to restore this track.");return;
+  }
   if(currentURL)URL.revokeObjectURL(currentURL);
-  audio.pause();currentURL=URL.createObjectURL(local.blob);currentId=id;audio.src=currentURL;el("progress").value=0;
-  audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(()=>say("Tap play again to start this track."));
-  el("nowTitle").textContent=local.name;el("nowArtist").textContent=local.artist||"Local audio";return;
+  audio.pause();currentURL=URL.createObjectURL(blob);currentId=id;audio.src=currentURL;el("progress").value=0;
+  el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";
+  audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(error=>say("Could not play this saved file: "+(error.message||"tap Play again or re-import the original file.")));
+  return;
  }
  const remote=remoteTracks.find(x=>x.id===id);
- if(!remote){say("Track not found. Sync the library and try again.");return;}
+ if(!remote){say("Track not found. Sync the library when online, or import the original audio file.");return;}
+ if(!navigator.onLine){say("This track is only on your PC. Download it to this device while online to play it offline.");return;}
  try{
   const result=await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id)+"/play-token");
   const base=syncBase();
@@ -1256,7 +1306,8 @@ async function restoreSync(){
 
  if(pcUrl&&pcKey){
   el("syncPanel").open=true;
-  try{await syncAll();}catch(error){el("syncStatus").textContent="PC connection unavailable. "+error.message;}
+  if(!navigator.onLine){el("syncStatus").textContent="You are offline. Saved music remains available; PC sync will resume when you reconnect.";}
+  else{try{await syncAll();}catch(error){el("syncStatus").textContent="PC connection unavailable. "+error.message;}}
  }else{
   el("syncPanel").open=true;
   el("syncStatus").textContent=pcUrl
@@ -1265,16 +1316,19 @@ async function restoreSync(){
  }
 
  window.setInterval(async()=>{
-  if(document.visibilityState!=="visible"||!hasSyncConfig())return;
+  if(document.visibilityState!=="visible"||!navigator.onLine||!hasSyncConfig())return;
   try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC sync check:",error.message);}
  },30000);
  window.addEventListener("focus",async()=>{
-  if(hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC focus sync:",error.message);}}
+  if(navigator.onLine&&hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC focus sync:",error.message);}}
  });
 }
 el("connectSync").addEventListener("click",connectSync);
 el("syncNow").addEventListener("click",async()=>{try{await syncAll();}catch(error){say(error.message);el("syncStatus").textContent=error.message;}});
 el("downloadAll").addEventListener("click",downloadAllRemote);
+el("protectOfflineStorage").addEventListener("click",protectOfflineStorage);
+window.addEventListener("online",()=>{updateOfflineStorageStatus();render();});
+window.addEventListener("offline",()=>{updateOfflineStorageStatus();render();say("Offline mode. Tracks marked Available offline can play without ULTRON or the internet.");});
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
 el("fileInput").addEventListener("change",async e=>{try{await importFiles(Array.from(e.target.files||[]));}catch(err){console.error(err);say("Could not save audio. Check available device storage.");}e.target.value="";});
 el("search").addEventListener("input",()=>{
@@ -1314,7 +1368,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=23",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=24",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
