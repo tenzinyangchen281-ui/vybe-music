@@ -1234,7 +1234,7 @@ async function restoreSync(){
  if(savedLegacyUrl&&savedLegacyKey){
   localStorage.setItem("vybeLegacySyncUrl",savedLegacyUrl);
   localStorage.setItem("vybeLegacySyncKey",savedLegacyKey);
-  el("legacyMigration").open=true;
+  el("syncPanel").open=true;el("legacyMigration").open=true;
  }
  if(cloudKey){
   try{await syncAll();}catch(error){el("syncStatus").textContent="Cloud connection unavailable. "+error.message;}
@@ -1287,7 +1287,8 @@ async function migrateLegacyLibrary(){
      "audio/aiff":".aiff"
     })[(track.content_type||blob.type||"").toLowerCase()]||".mp3";
     const form=new FormData();
-    form.append("file",blob,String(track.name||"VYBE track")+extension);
+    const filenameBase=String(track.name||"VYBE track").replace(/\.[A-Za-z0-9]{1,5}$/,"");
+    form.append("file",blob,filenameBase+extension);
     form.append("name",track.name||"Untitled");
     form.append("artist",track.artist||"Local audio");
     const result=await uploadTrackRequest(form,(loaded,total)=>{
