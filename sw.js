@@ -1,4 +1,4 @@
-const CACHE_NAME = "vybe-shell-v23";
+const CACHE_NAME = "vybe-shell-v24";
 const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icons/vybe.svg"];
 
 self.addEventListener("install", event => {
