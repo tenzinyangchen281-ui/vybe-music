@@ -137,9 +137,6 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 .catalog-empty{padding:18px;border:1px dashed #49385a;border-radius:13px;color:var(--muted);font-size:13px;line-height:1.5}
 .catalog-footnote{font-size:11px;line-height:1.5;color:var(--muted);margin:14px 0}
 @media(max-width:720px){.catalog-result{grid-template-columns:48px minmax(0,1fr);grid-template-areas:"art info" ". actions";align-items:start;gap:8px;padding:10px}.catalog-art{width:48px;height:48px}.catalog-info{width:100%;min-width:0}.catalog-info strong{font-size:13px}.catalog-info small{font-size:11px}.catalog-license{font-size:10px}.catalog-actions{grid-column:2;justify-content:flex-start;gap:6px;width:100%;min-width:0;flex-wrap:wrap}.catalog-play,.catalog-download{font-size:11px;padding:8px 10px}.apple-store-badge img{height:23px}}
-.legacy-migration{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.legacy-migration summary{font-size:12px;color:#cbb6df}
-.legacy-migration .sync-status{line-height:1.55}
 </style>
 </head>
 <body>
@@ -157,24 +154,15 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <button class="import" id="importButton">＋ Import music</button>
 </aside>
 <main class="main">
- <div class="top"><input class="search" id="search" type="search" placeholder="⌕  Search your songs..."><span class="tagline">YOUR PERSONAL MUSIC SPACE</span></div>
+ <div class="top"><input class="search" id="search" type="search" placeholder="⌕  Search your songs..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search your music"><span class="tagline">YOUR PERSONAL MUSIC SPACE</span></div>
  <details class="sync-panel" id="syncPanel">
-  <summary>↔ VYBE Cloud · Your music follows you</summary>
+  <summary>↔ ULTRON Sync · Your PC library across devices</summary>
   <div class="sync-fields">
-   <input id="syncUrl" type="url" inputmode="url" value="https://ultron-a316.onrender.com" placeholder="https://ultron-a316.onrender.com" autocomplete="url">
-   <input id="syncKey" type="password" placeholder="Private VYBE Cloud key" autocomplete="off">
+   <input id="syncUrl" type="url" inputmode="url" value="" placeholder="https://your-pc-tunnel.trycloudflare.com" autocomplete="url" aria-label="ULTRON PC tunnel URL">
+   <input id="syncKey" type="password" placeholder="Private VYBE pairing key" autocomplete="off" aria-label="ULTRON pairing key">
    <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button><button class="sync-secondary" id="downloadAll" type="button" disabled>Download all for offline (0)</button></div>
-   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Connect to the VYBE Cloud library. Once set up, the shared library and playlists work even when your home PC is off.</p>
+   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Free PC-hosted sync. Start ULTRON and Cloudflare Tunnel on your PC, then enter the current HTTPS tunnel URL and VYBE pairing key. Your PC must be online for live sync and streaming; tracks already downloaded on this device stay available offline.</p>
   </div>
-  <details class="legacy-migration" id="legacyMigration">
-   <summary>Move my existing PC library to Cloud · one time</summary>
-   <div class="sync-fields">
-    <input id="legacySyncUrl" type="url" inputmode="url" placeholder="Old home-PC HTTPS tunnel URL" autocomplete="url">
-    <input id="legacySyncKey" type="password" placeholder="Old PC pairing key" autocomplete="off">
-    <div class="sync-actions"><button class="sync-secondary" id="migrateLegacy" type="button">Move PC library to Cloud</button></div>
-    <p class="sync-status" id="legacyMigrationStatus" role="status" aria-live="polite">Run this once while your home PC and old tunnel are online. It copies tracks and playlists to VYBE Cloud; it does not delete the PC originals.</p>
-   </div>
-  </details>
  </details>
  <div class="operation-progress" id="operationProgress" hidden>
   <div class="operation-progress-meta"><span id="operationProgressLabel">Ready</span><strong id="operationProgressPercent">0%</strong></div>
@@ -1049,21 +1037,8 @@ function normaliseApiBase(value,label){
  return parsed.origin;
 }
 function syncBase(){return normaliseApiBase(el("syncUrl").value,"VYBE Cloud");}
-function legacySyncBase(){return normaliseApiBase(el("legacySyncUrl").value,"old PC");}
-function hasSyncConfig(){return Boolean(el("syncUrl").value.trim()&&el("syncKey").value.trim());}
-async function apiRequestAt(base,key,path,options={}){
- if(!key)throw new Error("Enter the private pairing key for this connection.");
- const headers=new Headers(options.headers||{});
- headers.set("Authorization","Bearer "+key);
- const response=await fetch(base+path,{...options,headers});
- if(!response.ok){let detail="Request failed ("+response.status+").";try{const body=await response.json();if(body.detail)detail=body.detail;}catch{}throw new Error(detail);}
- return response.status===204?null:response.json();
-}
 async function apiRequest(path,options={}){
  return apiRequestAt(syncBase(),el("syncKey").value.trim(),path,options);
-}
-async function legacyApiRequest(path,options={}){
- return apiRequestAt(legacySyncBase(),el("legacySyncKey").value.trim(),path,options);
 }
 function uploadTrackRequest(data,onProgress,targetBase=syncBase(),targetKey=el("syncKey").value.trim()){
  return new Promise((resolve,reject)=>{
@@ -1186,25 +1161,23 @@ async function syncPlaylists(){
 }
 let syncInProgress=false;
 async function syncAll(){
- if(!hasSyncConfig())throw new Error("Enter the VYBE Cloud URL and private cloud key.");
+ if(!hasSyncConfig())throw new Error("Enter your PC tunnel URL and private VYBE pairing key.");
  if(syncInProgress){say("A sync is already running.");return;}
  syncInProgress=true;
  el("connectSync").disabled=true;el("syncNow").disabled=true;
  try{
-  setOperationProgress("Checking VYBE Cloud connection…",10);
+  setOperationProgress("Checking your PC connection…",10);
   const health=await apiRequest("/api/vybe/health");
-  if(!health.ok)throw new Error("VYBE Cloud did not confirm its connection.");
-  if(health.storage!=="cloudflare-r2")throw new Error("Durable VYBE Cloud storage is not enabled on this server yet.");
-  // Connecting or refreshing must never bulk-upload the device's existing offline library.
-  setOperationProgress("Refreshing shared music and playlists…",55);
+  if(!health.ok)throw new Error("ULTRON did not confirm the connection. Check that your PC is awake and ULTRON is running.");
+  setOperationProgress("Refreshing your shared PC library and playlists…",55);
   await fetchRemoteTracks();
   await syncPlaylists();
-  const summary="Connected to VYBE Cloud · "+remoteTracks.length+" shared tracks. Existing offline music was left on this device.";
+  const summary="Connected to ULTRON on your PC · "+remoteTracks.length+" shared tracks. Existing offline music was left on this device.";
   say(summary);
-  el("syncStatus").textContent=summary+" New imports can sync when you add them. Use the separate one-time PC migration only when you intentionally want to copy the old PC library.";
-  setOperationProgress("VYBE Cloud connected · "+remoteTracks.length+" shared tracks · no local uploads",100);
+  el("syncStatus").textContent=summary+" New imports upload while connected. Keep the PC and tunnel running for live sync and streaming; downloaded songs work offline.";
+  setOperationProgress("PC library refreshed · "+remoteTracks.length+" shared tracks · no old-library upload",100);
  }catch(error){
-  setOperationProgress("Sync failed · "+error.message,0);
+  setOperationProgress("Connection failed · "+error.message,0);
   throw error;
  }finally{
   syncInProgress=false;
@@ -1214,186 +1187,72 @@ async function syncAll(){
 async function connectSync(){
  try{
   const base=syncBase(),key=el("syncKey").value.trim();
-  if(!key)throw new Error("Enter the VYBE Cloud pairing key configured in Render.");
-  localStorage.setItem("vybeCloudSyncUrl",base);localStorage.setItem("vybeCloudSyncKey",key);
+  if(!key)throw new Error("Enter the VYBE pairing key printed by ULTRON on your PC.");
+  localStorage.setItem("vybePcSyncUrl",base);
+  localStorage.setItem("vybePcSyncKey",key);
+  localStorage.removeItem("vybeCloudSyncUrl");
+  localStorage.removeItem("vybeCloudSyncKey");
   el("connectSync").disabled=true;el("connectSync").textContent="Connecting…";
   await syncAll();
  }catch(error){say(error.message);el("syncStatus").textContent=error.message;}
  finally{el("connectSync").disabled=false;el("connectSync").textContent="Connect & Sync";}
 }
+function isQuickTunnelUrl(value){
+ try{
+  const parsed=new URL(String(value||"").trim());
+  return parsed.protocol==="https:"&&parsed.hostname.toLowerCase().endsWith(".trycloudflare.com");
+ }catch{return false;}
+}
+function isPcSyncUrl(value){
+ try{
+  const parsed=new URL(String(value||"").trim());
+  return parsed.protocol==="https:"&&!parsed.hostname.toLowerCase().endsWith(".onrender.com");
+ }catch{return false;}
+}
 async function restoreSync(){
+ const searchValue=el("search").value.trim();
+ const savedPcUrl=localStorage.getItem("vybePcSyncUrl")||"";
+ const savedPcKey=localStorage.getItem("vybePcSyncKey")||"";
+ const legacyUrl=localStorage.getItem("vybeLegacySyncUrl")||"";
+ const legacyKey=localStorage.getItem("vybeLegacySyncKey")||"";
  const oldUrl=localStorage.getItem("vybeSyncUrl")||"";
  const oldKey=localStorage.getItem("vybeSyncKey")||"";
- const savedLegacyUrl=localStorage.getItem("vybeLegacySyncUrl")||(oldUrl&&!oldUrl.includes("ultron-a316.onrender.com")?oldUrl:"");
- const savedLegacyKey=localStorage.getItem("vybeLegacySyncKey")||(savedLegacyUrl?oldKey:"");
- const cloudUrl=localStorage.getItem("vybeCloudSyncUrl")||"https://ultron-a316.onrender.com";
- const cloudKey=localStorage.getItem("vybeCloudSyncKey")||"";
- el("syncUrl").value=cloudUrl;el("syncKey").value=cloudKey;
- el("legacySyncUrl").value=savedLegacyUrl;el("legacySyncKey").value=savedLegacyKey;
- if(savedLegacyUrl&&savedLegacyKey){
-  localStorage.setItem("vybeLegacySyncUrl",savedLegacyUrl);
-  localStorage.setItem("vybeLegacySyncKey",savedLegacyKey);
-  el("syncPanel").open=true;el("legacyMigration").open=true;
+
+ // Older versions sometimes had the live Quick Tunnel pasted into song search.
+ // Move it into the correct connection field instead of searching for that URL.
+ const currentTunnel=isQuickTunnelUrl(searchValue)?searchValue:"";
+ const pcUrl=currentTunnel||savedPcUrl||(isPcSyncUrl(legacyUrl)?legacyUrl:"")||(isPcSyncUrl(oldUrl)?oldUrl:"");
+ const pcKey=savedPcKey||legacyKey||(isPcSyncUrl(oldUrl)?oldKey:"");
+
+ el("syncUrl").value=pcUrl;
+ el("syncKey").value=pcKey;
+ if(currentTunnel)el("search").value="";
+
+ // The old Render/R2 settings are not used by the free PC-hosted setup.
+ localStorage.removeItem("vybeCloudSyncUrl");
+ localStorage.removeItem("vybeCloudSyncKey");
+ if(pcUrl)localStorage.setItem("vybePcSyncUrl",pcUrl);
+ if(pcKey)localStorage.setItem("vybePcSyncKey",pcKey);
+
+ if(pcUrl&&pcKey){
+  el("syncPanel").open=true;
+  try{await syncAll();}catch(error){el("syncStatus").textContent="PC connection unavailable. "+error.message;}
+ }else{
+  el("syncPanel").open=true;
+  el("syncStatus").textContent=pcUrl
+   ?"PC tunnel URL restored. Enter the VYBE pairing key printed by ULTRON on your PC."
+   :"Start ULTRON and Cloudflare Tunnel on your PC, then paste the HTTPS tunnel URL and VYBE pairing key here.";
  }
- if(cloudKey){
-  try{await syncAll();}catch(error){el("syncStatus").textContent="Cloud connection unavailable. "+error.message;}
- }
+
  window.setInterval(async()=>{
-  if(document.visibilityState!=="visible" || !hasSyncConfig())return;
-  try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE cloud sync check:",error.message);}
+  if(document.visibilityState!=="visible"||!hasSyncConfig())return;
+  try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC sync check:",error.message);}
  },30000);
  window.addEventListener("focus",async()=>{
-  if(hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE cloud focus sync:",error.message);}}
+  if(hasSyncConfig()){try{await fetchRemoteTracks();await syncPlaylists();}catch(error){console.debug("VYBE PC focus sync:",error.message);}}
  });
 }
-async function migrateLegacyLibrary(){
- const sourceBase=legacySyncBase();
- const sourceKey=el("legacySyncKey").value.trim();
- const cloudBase=syncBase();
- const cloudKey=el("syncKey").value.trim();
- if(!sourceKey)throw new Error("Enter the old PC pairing key.");
- if(!cloudKey)throw new Error("Connect VYBE Cloud first by entering its Render pairing key.");
- if(!confirm("Copy the existing PC music library and playlists into VYBE Cloud? The original PC library will not be deleted."))return;
- const button=el("migrateLegacy");
- button.disabled=true;button.textContent="Migrating…";
- localStorage.setItem("vybeLegacySyncUrl",sourceBase);
- localStorage.setItem("vybeLegacySyncKey",sourceKey);
- try{
-  setOperationProgress("Checking VYBE Cloud storage…",0);
-  const cloudHealth=await apiRequest("/api/vybe/health");
-  if(cloudHealth.storage!=="cloudflare-r2")throw new Error("VYBE Cloud storage is not enabled yet. Do not start migration until Render reports cloudflare-r2.");
-  const pcHealth=await apiRequestAt(sourceBase,sourceKey,"/api/vybe/health");
-  if(!pcHealth.ok)throw new Error("The old PC library did not respond.");
-
-  // Upload any phone-local imports first, so local playlists can be migrated
-  // with valid Cloud IDs as well as the old PC library IDs.
-  const localUpload=await uploadTracksWithProgress(library,"Cloud migration");
-  const sourceResult=await apiRequestAt(sourceBase,sourceKey,"/api/vybe/tracks");
-  const sourceTracks=Array.isArray(sourceResult.tracks)?sourceResult.tracks:[];
-  const idMap=new Map();
-  let migrated=0;
-  let failed=localUpload.failed.length;
-  for(let index=0;index<sourceTracks.length;index++){
-   const track=sourceTracks[index];
-   const label="Moving "+(index+1)+" of "+sourceTracks.length+" · "+track.name;
-   try{
-    setOperationProgress("Getting PC playback link · "+track.name,sourceTracks.length?index/sourceTracks.length*100:20);
-    const token=await apiRequestAt(sourceBase,sourceKey,"/api/vybe/tracks/"+encodeURIComponent(track.id)+"/play-token");
-    const audioUrl=sourceBase+"/api/vybe/tracks/"+encodeURIComponent(track.id)+"/audio?exp="+encodeURIComponent(token.expires)+"&sig="+encodeURIComponent(token.signature);
-    const blob=await downloadAudioRequest(audioUrl,(loaded,total)=>{
-     if(total>0)setOperationProgress(label+" · downloading",((index+loaded/total)/Math.max(1,sourceTracks.length))*85);
-    });
-    const extension=({
-     "audio/mpeg":".mp3","audio/mp4":".m4a","audio/aac":".aac",
-     "audio/wav":".wav","audio/x-wav":".wav","audio/ogg":".ogg",
-     "audio/flac":".flac","audio/x-flac":".flac","audio/opus":".opus",
-     "audio/aiff":".aiff"
-    })[(track.content_type||blob.type||"").toLowerCase()]||".mp3";
-    const form=new FormData();
-    const filenameBase=String(track.name||"VYBE track").replace(/\.[A-Za-z0-9]{1,5}$/,"");
-    form.append("file",blob,filenameBase+extension);
-    form.append("name",track.name||"Untitled");
-    form.append("artist",track.artist||"Local audio");
-    const result=await uploadTrackRequest(form,(loaded,total)=>{
-     if(total>0)setOperationProgress(label+" · uploading",((index+loaded/total)/Math.max(1,sourceTracks.length))*90);
-    },cloudBase,cloudKey);
-    if(!result.track||!result.track.id)throw new Error("Cloud upload returned no track ID.");
-    idMap.set(track.id,result.track.id);
-    migrated++;
-   }catch(error){
-    failed++;
-    console.warn("VYBE cloud migration failed for",track.name,error);
-   }
-   setOperationProgress("Transferred "+migrated+" of "+sourceTracks.length+" PC tracks",sourceTracks.length?((index+1)/sourceTracks.length)*90:90);
-  }
-
-  // Convert any saved phone-side track references from old PC IDs to Cloud IDs.
-  for(const local of library){
-   const mapped=idMap.get(local.cloudId)||idMap.get(local.id);
-   if(mapped)local.cloudId=mapped;
-   if(local.blob)await dbRequest("readwrite",store=>store.put(local),TRACK_STORE);
-  }
-
-  setOperationProgress("Moving and merging playlists…",93);
-  const sourcePlaylistsResult=await apiRequestAt(
-   sourceBase,
-   sourceKey,
-   "/api/vybe/playlists/sync",
-   {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playlists:[]})}
-  );
-  const cloudResult=await apiRequestAt(cloudBase,cloudKey,"/api/vybe/tracks");
-  const cloudTrackIds=new Set((Array.isArray(cloudResult.tracks)?cloudResult.tracks:[]).map(track=>track.id));
-  const resolveCloudTrackId=(trackId)=>{
-   if(idMap.has(trackId))return idMap.get(trackId);
-   if(cloudTrackIds.has(trackId))return trackId;
-   const local=library.find(track=>track.id===trackId||track.cloudId===trackId);
-   if(!local)return null;
-   if(local.cloudId&&cloudTrackIds.has(local.cloudId))return local.cloudId;
-   const mapped=idMap.get(local.cloudId)||idMap.get(local.id);
-   return mapped&&cloudTrackIds.has(mapped)?mapped:null;
-  };
-
-  const mergedById=new Map();
-  for(const item of (Array.isArray(sourcePlaylistsResult.playlists)?sourcePlaylistsResult.playlists:[])){
-   const trackIds=[...new Set((Array.isArray(item.track_ids)?item.track_ids:[]).map(resolveCloudTrackId).filter(Boolean))];
-   mergedById.set(item.id,{
-    id:item.id,name:item.name,track_ids:trackIds,
-    updated_at:Number(item.updated_at||Date.now()),
-    deleted_at:item.deleted_at?Number(item.deleted_at):null
-   });
-  }
-  for(const local of playlistRecords){
-   const previous=mergedById.get(local.id);
-   const mappedLocalIds=(Array.isArray(local.trackIds)?local.trackIds:[]).map(resolveCloudTrackId).filter(Boolean);
-   const mergedIds=[...new Set([...(previous?.track_ids||[]),...mappedLocalIds])];
-   const localUpdated=Number(local.updatedAt||local.createdAt||0);
-   const remoteUpdated=Number(previous?.updated_at||0);
-   mergedById.set(local.id,{
-    id:local.id,
-    name:localUpdated>=remoteUpdated?local.name:(previous?.name||local.name),
-    track_ids:mergedIds,
-    updated_at:Math.max(localUpdated,remoteUpdated,Date.now()),
-    deleted_at:local.deletedAt?Number(local.deletedAt):(previous?.deleted_at??null)
-   });
-  }
-  const playlists=[...mergedById.values()];
-  await apiRequestAt(
-   cloudBase,
-   cloudKey,
-   "/api/vybe/playlists/sync",
-   {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playlists})}
-  );
-
-  // Replace old device-side playlist IDs with Cloud IDs before future syncs,
-  // otherwise old PC IDs could be sent back and clear the migrated playlists.
-  for(const remote of playlists){
-   const local=playlistRecords.find(item=>item.id===remote.id)||{
-    id:remote.id,createdAt:Date.now(),favorite:false
-   };
-   local.name=remote.name;
-   local.trackIds=remote.track_ids.slice();
-   local.updatedAt=remote.updated_at;
-   local.deletedAt=remote.deleted_at||null;
-   await dbRequest("readwrite",store=>store.put(local),PLAYLIST_STORE);
-  }
-  await fetchRemoteTracks();
-  await refresh();
-  const summary="PC migration finished · "+migrated+" PC tracks copied · "+failed+" uploads failed · "+playlists.length+" playlists merged. The originals remain on your PC.";
-  el("legacyMigrationStatus").textContent=summary;
-  setOperationProgress(summary,100);
-  say(summary);
- }catch(error){
-  el("legacyMigrationStatus").textContent="Migration paused: "+error.message;
-  setOperationProgress("Migration paused · "+error.message,0);
-  say("PC library migration failed: "+error.message);
- }finally{
-  button.disabled=false;button.textContent="Move PC library to Cloud";
- }
-}
 el("connectSync").addEventListener("click",connectSync);
-el("migrateLegacy").addEventListener("click",async()=>{
- try{await migrateLegacyLibrary();}catch(error){el("legacyMigrationStatus").textContent=error.message;say(error.message);}
-});
 el("syncNow").addEventListener("click",async()=>{try{await syncAll();}catch(error){say(error.message);el("syncStatus").textContent=error.message;}});
 el("downloadAll").addEventListener("click",downloadAllRemote);
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
