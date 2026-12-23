@@ -1,57 +1,49 @@
 # VYBE — Your Music Space
 
-VYBE is a personal music-player PWA hosted on GitHub Pages. Your own ULTRON PC runs the private music-library API. This is the simple free setup: **no Render service, no R2 bucket, no paid storage plan, and no recurring VYBE subscription**.
+VYBE is a personal music-player PWA hosted on GitHub Pages.
 
-## How the free setup works
+- **App:** https://tenzinyangchen281-ui.github.io/vybe-music/
+- **Device library:** audio imported or downloaded to that device is stored in IndexedDB and can play offline.
+- **Cloud library (prepared, not yet provisioned):** an optional Cloudflare Worker API with private R2 audio storage and D1 metadata.
+- **Legacy PC library:** ULTRON can still host the API locally; this requires the PC and its tunnel to remain online for sync and streaming.
 
-- **VYBE app:** https://tenzinyangchen281-ui.github.io/vybe-music/
-- **Shared library:** ULTRON running on your Windows PC.
-- **Phone connection:** a Cloudflare Quick Tunnel from your PC to ULTRON.
-- **Offline music:** each device stores its own imported and downloaded tracks in browser storage (IndexedDB).
+## Cloud library status
 
-The PC is the shared-library host. It must be awake, ULTRON must be running, and the tunnel process must stay open for live library sync and streaming. Songs already downloaded to a device continue to play offline when the PC is off.
+The Cloudflare Worker source, D1 schema, and migration utility live in the ULTRON repository under `cloudflare/vybe/` and `tools/migrate_vybe_to_cloudflare.py`.
 
-## One-time setup
+**The cloud backend is not live merely because its code is in GitHub.** It needs an account owner to create the Cloudflare R2 bucket and D1 database, set the private Worker secret, and deploy the Worker. Until that is done, use an already-running ULTRON API if you need to sync; VYBE's local music remains playable without either backend.
 
-1. Start ULTRON on your PC. Its VYBE module creates `data/vybe/` and prints a private **VYBE pairing key** in the terminal. The key is also stored in `data/vybe/pairing-key.txt`.
-2. Open a second PowerShell window and run:
+Once deployed, Wrangler prints a stable HTTPS address in the form:
 
-   ```powershell
-   cloudflared tunnel --url http://localhost:8000
-   ```
+```text
+https://vybe-cloud-api.<account-subdomain>.workers.dev
+```
 
-3. Copy the HTTPS `trycloudflare.com` URL printed by Cloudflare.
-4. Open VYBE on your PC and phone. Expand **ULTRON Sync** and enter that current URL plus the VYBE pairing key.
-5. Press **Connect & Sync** on each device. The shared PC library and playlists should appear.
+Enter that URL and the private VYBE pairing key in VYBE's **VYBE Cloud** connection panel. The URL is independent of your home PC. The cloud service remains subject to Cloudflare availability and account limits.
 
-The pairing key is the same on both devices. Keep it private. Do not paste it into the song-search box or share it in screenshots.
+Cloud account creation and deployment must be handled by the eligible owner of that account. Never share Cloudflare passwords, API tokens, or the VYBE pairing key in chat or screenshots.
 
-## Normal use
+## Safe migration from the old PC library
 
-- Import audio files you own or have permission to use.
-- New imports upload to the PC when ULTRON and the tunnel are connected.
-- If an import is made while disconnected, it stays on that device and is queued for upload. Connect and press **Sync now** later.
-- **Sync now** only uploads queued new imports. It does not bulk-upload your existing offline collection.
-- Download shared tracks on each device to keep an offline copy there.
-- Playlists sync between devices. Favourites are currently device-local.
+After the cloud API is deployed, run the migration utility from the ULTRON project root on the PC that holds the existing library:
 
-## Protecting your VYBE library
+```powershell
+.\.venv\Scripts\python.exe .\tools\migrate_vybe_to_cloudflare.py --api-url "https://vybe-cloud-api.YOUR-SUBDOMAIN.workers.dev"
+```
 
-VYBE includes a **Back up library** and **Restore backup** tool on supported desktop browsers (Chrome or Edge, over HTTPS).
+The script reads `data/vybe/library.sqlite3` and `data/vybe/music/`, uploads audio to Cloudflare, preserves existing track IDs where available, syncs playlists, and saves a resumable progress map. It does not delete or alter the original local audio files or database. It can be re-run after an interruption.
 
-- Choose a destination folder when making a backup. VYBE creates a dated `VYBE-Backup-...` folder containing `vybe-backup.json` and an `audio/` folder with copies of the local audio files.
-- Keep that backup folder on a separate drive or another storage location. A backup stored only on the same PC is not protection against loss of that PC.
-- To restore, choose the actual `VYBE-Backup-...` folder. Restore adds missing tracks and merges playlist entries; it does not overwrite existing tracks or clear the current library.
-- Backups are device-local. Make a separate backup from each device that contains music you want to preserve.
-- The backup does not include the ULTRON pairing key or credentials.
+Do not remove the old `data/vybe` folder until the migration has been checked and a separate backup has been verified.
 
-The folder-based backup writes audio files one by one, avoiding the need to build a single huge archive in memory. It does not upload your audio to GitHub.
+## Offline music and backups
 
-## Important limits of the free setup
+- Each device has its own IndexedDB library. A PC's offline tracks do not automatically appear on an iPhone.
+- Download cloud/PC tracks on each device while it is online to keep them available offline.
+- The **Protect offline music** button requests persistent browser storage where supported; browser protection is not a substitute for a backup.
+- **Back up library** exports local audio files and playlists to a dated folder in desktop Chrome/Edge.
+- **Restore backup** adds missing tracks and merges playlist entries. It does not replace existing tracks or clear the current library.
+- Keep a separate backup outside the device. Do not clear VYBE's site data or uninstall it before backing up important local music.
 
-- Cloudflare Quick Tunnels do not need a Cloudflare account or custom domain, but the URL is temporary. It stops working when the tunnel process stops and changes when you start a new Quick Tunnel. Update the URL in VYBE after restarting it.
-- Treat the tunnel URL as private. It exposes the ULTRON service running on your PC; the VYBE pairing key protects the VYBE library operations.
-- If the PC sleeps, ULTRON stops, or the tunnel closes, remote sync and streaming pause. Local downloaded music remains available offline.
-- Do not clear VYBE's site data unless you have another copy of important offline tracks. Keep backups of original audio files.
+## Audio and permissions
 
-VYBE is a personal player for audio files you own or have permission to use. It does not download or bypass restrictions on commercial streaming services.
+VYBE is a player for audio files you own or have permission to use. It does not bypass restrictions on commercial streaming services.
