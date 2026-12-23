@@ -35,6 +35,18 @@ The pairing key is the same on both devices. Keep it private. Do not paste it in
 - Download shared tracks on each device to keep an offline copy there.
 - Playlists sync between devices. Favourites are currently device-local.
 
+## Protecting your VYBE library
+
+VYBE includes a **Back up library** and **Restore backup** tool on supported desktop browsers (Chrome or Edge, over HTTPS).
+
+- Choose a destination folder when making a backup. VYBE creates a dated `VYBE-Backup-...` folder containing `vybe-backup.json` and an `audio/` folder with copies of the local audio files.
+- Keep that backup folder on a separate drive or another storage location. A backup stored only on the same PC is not protection against loss of that PC.
+- To restore, choose the actual `VYBE-Backup-...` folder. Restore adds missing tracks and merges playlist entries; it does not overwrite existing tracks or clear the current library.
+- Backups are device-local. Make a separate backup from each device that contains music you want to preserve.
+- The backup does not include the ULTRON pairing key or credentials.
+
+The folder-based backup writes audio files one by one, avoiding the need to build a single huge archive in memory. It does not upload your audio to GitHub.
+
 ## Important limits of the free setup
 
 - Cloudflare Quick Tunnels do not need a Cloudflare account or custom domain, but the URL is temporary. It stops working when the tunnel process stops and changes when you start a new Quick Tunnel. Update the URL in VYBE after restarting it.
