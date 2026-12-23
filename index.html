@@ -926,7 +926,7 @@ async function playTrack(id,queueIds=null){
   currentId=id;
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this PC track."));
-  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from PC";
+  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
  }catch(error){say("Cannot reach the PC library: "+error.message);}
 }
 function downloadAudioRequest(url,onProgress){
@@ -941,7 +941,7 @@ function downloadAudioRequest(url,onProgress){
    if(request.status<200||request.status>=300){reject(new Error("Download failed ("+request.status+")."));return;}
    resolve(request.response);
   };
-  request.onerror=()=>reject(new Error("Network error while downloading. Check the Cloudflare tunnel."));
+  request.onerror=()=>reject(new Error("Network error while downloading from VYBE Cloud. Check the connection."));
   request.onabort=()=>reject(new Error("Download was cancelled."));
   request.send();
  });
@@ -1037,32 +1037,39 @@ function moveTrack(step){
  if(!next)return;
  return playTrack(next.id);
 }
-function syncBase(){
- const value=el("syncUrl").value.trim().replace(/\/+$/,"");
- if(!value)throw new Error("Enter the HTTPS Cloudflare address used by ULTRON.");
+function normaliseApiBase(value,label){
+ const raw=String(value||"").trim().replace(/\/+$/,"");
+ if(!raw)throw new Error("Enter the "+label+" HTTPS address.");
  let parsed;
- try{parsed=new URL(value);}catch{throw new Error("Enter a valid HTTPS address, for example https://your-name.trycloudflare.com");}
+ try{parsed=new URL(raw);}catch{throw new Error("Enter a valid HTTPS "+label+" address.");}
  if(parsed.protocol!=="https:" && !["localhost","127.0.0.1"].includes(parsed.hostname)){
-  throw new Error("Use the HTTPS Cloudflare address from ULTRON.");
+  throw new Error("Use HTTPS for the "+label+" connection.");
  }
- if(parsed.pathname && parsed.pathname!=="/")throw new Error("Enter only the base Cloudflare address, without /api/vybe.");
+ if(parsed.pathname && parsed.pathname!=="/")throw new Error("Enter only the base address, without /api/vybe.");
  return parsed.origin;
 }
+function syncBase(){return normaliseApiBase(el("syncUrl").value,"VYBE Cloud");}
+function legacySyncBase(){return normaliseApiBase(el("legacySyncUrl").value,"old PC");}
 function hasSyncConfig(){return Boolean(el("syncUrl").value.trim()&&el("syncKey").value.trim());}
-async function apiRequest(path,options={}){
- const base=syncBase(),key=el("syncKey").value.trim();
- if(!key)throw new Error("Enter the private pairing key from your PC.");
+async function apiRequestAt(base,key,path,options={}){
+ if(!key)throw new Error("Enter the private pairing key for this connection.");
  const headers=new Headers(options.headers||{});
  headers.set("Authorization","Bearer "+key);
  const response=await fetch(base+path,{...options,headers});
  if(!response.ok){let detail="Request failed ("+response.status+").";try{const body=await response.json();if(body.detail)detail=body.detail;}catch{}throw new Error(detail);}
  return response.status===204?null:response.json();
 }
-function uploadTrackRequest(data,onProgress){
+async function apiRequest(path,options={}){
+ return apiRequestAt(syncBase(),el("syncKey").value.trim(),path,options);
+}
+async function legacyApiRequest(path,options={}){
+ return apiRequestAt(legacySyncBase(),el("legacySyncKey").value.trim(),path,options);
+}
+function uploadTrackRequest(data,onProgress,targetBase=syncBase(),targetKey=el("syncKey").value.trim()){
  return new Promise((resolve,reject)=>{
   const request=new XMLHttpRequest();
-  request.open("POST",syncBase()+"/api/vybe/tracks");
-  request.setRequestHeader("Authorization","Bearer "+el("syncKey").value.trim());
+  request.open("POST",targetBase+"/api/vybe/tracks");
+  request.setRequestHeader("Authorization","Bearer "+targetKey);
   request.upload.onprogress=event=>{
    if(event.lengthComputable&&typeof onProgress==="function")onProgress(event.loaded,event.total);
   };
@@ -1071,7 +1078,7 @@ function uploadTrackRequest(data,onProgress){
    if(request.status<200||request.status>=300){reject(new Error(payload.detail||"Upload failed ("+request.status+")."));return;}
    resolve(payload);
   };
-  request.onerror=()=>reject(new Error("Network error while uploading. Check the Cloudflare tunnel."));
+  request.onerror=()=>reject(new Error("Network error while uploading to VYBE Cloud. Check the connection."));
   request.onabort=()=>reject(new Error("Upload was cancelled."));
   request.send(data);
  });
