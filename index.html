@@ -1265,11 +1265,15 @@ async function migrateLegacyLibrary(){
   if(cloudHealth.storage!=="cloudflare-r2")throw new Error("VYBE Cloud storage is not enabled yet. Do not start migration until Render reports cloudflare-r2.");
   const pcHealth=await apiRequestAt(sourceBase,sourceKey,"/api/vybe/health");
   if(!pcHealth.ok)throw new Error("The old PC library did not respond.");
+
+  // Upload any phone-local imports first, so local playlists can be migrated
+  // with valid Cloud IDs as well as the old PC library IDs.
+  const localUpload=await uploadTracksWithProgress(library,"Cloud migration");
   const sourceResult=await apiRequestAt(sourceBase,sourceKey,"/api/vybe/tracks");
   const sourceTracks=Array.isArray(sourceResult.tracks)?sourceResult.tracks:[];
   const idMap=new Map();
   let migrated=0;
-  let failed=0;
+  let failed=localUpload.failed.length;
   for(let index=0;index<sourceTracks.length;index++){
    const track=sourceTracks[index];
    const label="Moving "+(index+1)+" of "+sourceTracks.length+" · "+track.name;
@@ -1301,31 +1305,81 @@ async function migrateLegacyLibrary(){
     failed++;
     console.warn("VYBE cloud migration failed for",track.name,error);
    }
-   setOperationProgress("Transferred "+migrated+" of "+sourceTracks.length+" tracks",sourceTracks.length?((index+1)/sourceTracks.length)*90:90);
+   setOperationProgress("Transferred "+migrated+" of "+sourceTracks.length+" PC tracks",sourceTracks.length?((index+1)/sourceTracks.length)*90:90);
   }
-  setOperationProgress("Moving playlists…",93);
-  const playlistResult=await apiRequestAt(
+
+  // Convert any saved phone-side track references from old PC IDs to Cloud IDs.
+  for(const local of library){
+   const mapped=idMap.get(local.cloudId)||idMap.get(local.id);
+   if(mapped)local.cloudId=mapped;
+   if(local.blob)await dbRequest("readwrite",store=>store.put(local),TRACK_STORE);
+  }
+
+  setOperationProgress("Moving and merging playlists…",93);
+  const sourcePlaylistsResult=await apiRequestAt(
    sourceBase,
    sourceKey,
    "/api/vybe/playlists/sync",
    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playlists:[]})}
   );
-  const playlists=(Array.isArray(playlistResult.playlists)?playlistResult.playlists:[]).map(item=>({
-   id:item.id,
-   name:item.name,
-   track_ids:(Array.isArray(item.track_ids)?item.track_ids:[]).map(id=>idMap.get(id)).filter(Boolean),
-   updated_at:Number(item.updated_at||Date.now()),
-   deleted_at:item.deleted_at?Number(item.deleted_at):null
-  }));
+  const cloudResult=await apiRequestAt(cloudBase,cloudKey,"/api/vybe/tracks");
+  const cloudTrackIds=new Set((Array.isArray(cloudResult.tracks)?cloudResult.tracks:[]).map(track=>track.id));
+  const resolveCloudTrackId=(trackId)=>{
+   if(idMap.has(trackId))return idMap.get(trackId);
+   if(cloudTrackIds.has(trackId))return trackId;
+   const local=library.find(track=>track.id===trackId||track.cloudId===trackId);
+   if(!local)return null;
+   if(local.cloudId&&cloudTrackIds.has(local.cloudId))return local.cloudId;
+   const mapped=idMap.get(local.cloudId)||idMap.get(local.id);
+   return mapped&&cloudTrackIds.has(mapped)?mapped:null;
+  };
+
+  const mergedById=new Map();
+  for(const item of (Array.isArray(sourcePlaylistsResult.playlists)?sourcePlaylistsResult.playlists:[])){
+   const trackIds=[...new Set((Array.isArray(item.track_ids)?item.track_ids:[]).map(resolveCloudTrackId).filter(Boolean))];
+   mergedById.set(item.id,{
+    id:item.id,name:item.name,track_ids:trackIds,
+    updated_at:Number(item.updated_at||Date.now()),
+    deleted_at:item.deleted_at?Number(item.deleted_at):null
+   });
+  }
+  for(const local of playlistRecords){
+   const previous=mergedById.get(local.id);
+   const mappedLocalIds=(Array.isArray(local.trackIds)?local.trackIds:[]).map(resolveCloudTrackId).filter(Boolean);
+   const mergedIds=[...new Set([...(previous?.track_ids||[]),...mappedLocalIds])];
+   const localUpdated=Number(local.updatedAt||local.createdAt||0);
+   const remoteUpdated=Number(previous?.updated_at||0);
+   mergedById.set(local.id,{
+    id:local.id,
+    name:localUpdated>=remoteUpdated?local.name:(previous?.name||local.name),
+    track_ids:mergedIds,
+    updated_at:Math.max(localUpdated,remoteUpdated,Date.now()),
+    deleted_at:local.deletedAt?Number(local.deletedAt):(previous?.deleted_at??null)
+   });
+  }
+  const playlists=[...mergedById.values()];
   await apiRequestAt(
    cloudBase,
    cloudKey,
    "/api/vybe/playlists/sync",
    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playlists})}
   );
+
+  // Replace old device-side playlist IDs with Cloud IDs before future syncs,
+  // otherwise old PC IDs could be sent back and clear the migrated playlists.
+  for(const remote of playlists){
+   const local=playlistRecords.find(item=>item.id===remote.id)||{
+    id:remote.id,createdAt:Date.now(),favorite:false
+   };
+   local.name=remote.name;
+   local.trackIds=remote.track_ids.slice();
+   local.updatedAt=remote.updated_at;
+   local.deletedAt=remote.deleted_at||null;
+   await dbRequest("readwrite",store=>store.put(local),PLAYLIST_STORE);
+  }
   await fetchRemoteTracks();
-  await syncPlaylists();
-  const summary="PC migration finished · "+migrated+" tracks copied · "+failed+" failed · "+playlists.length+" playlists processed. The originals remain on your PC.";
+  await refresh();
+  const summary="PC migration finished · "+migrated+" PC tracks copied · "+failed+" uploads failed · "+playlists.length+" playlists merged. The originals remain on your PC.";
   el("legacyMigrationStatus").textContent=summary;
   setOperationProgress(summary,100);
   say(summary);
