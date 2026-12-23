@@ -1,59 +1,66 @@
 # VYBE — Your Music Space
 
-VYBE is a personal music-player PWA hosted on GitHub Pages. Its optional shared cloud library stores audio files and playlist metadata directly in the owner's Google Drive account. It does not need a separate cloud-storage server or Cloudflare R2.
+VYBE is a personal music-player PWA hosted on GitHub Pages. Its shared library API runs on ULTRON's hosted Render service, with private Cloudflare R2 object storage for durable cloud music.
 
-## Free Google Drive cloud architecture
+## Independent cloud architecture
 
 - **VYBE app:** `https://tenzinyangchen281-ui.github.io/vybe-music/`
-- **Cloud storage:** the user's own Google Drive account.
-- **Drive access:** Google OAuth in the browser, using only the non-sensitive `drive.file` scope.
-- **Server:** none for the shared music library; the browser talks directly to Google Drive.
-- **Offline playback:** imported and downloaded tracks remain stored in each device's IndexedDB.
+- **Cloud API:** `https://ultron-a316.onrender.com`
+- **Cloud music storage:** private Cloudflare R2 Standard bucket.
+- **Home PC:** optional after the one-time library migration. It is not the normal music server.
+- **Offline playback:** imports and downloaded tracks remain stored in each device's IndexedDB.
 
-On first connection, VYBE creates an app-managed folder named **VYBE Cloud Library** in the connected Google Drive account. Track files and a small playlist JSON file live in that folder. VYBE uses Drive's application properties to find its own folder and files on other devices. It does not scan or request unrestricted access to the user's Drive.
+In cloud mode, VYBE library listing, uploads, playback, downloads, and playlist sync use Render + R2. The PC may be switched off. Render's free web service can sleep while idle, so the first request after inactivity may take longer; the R2 music objects and manifest remain durable across restarts and deploys.
 
-The manually-created folder named **VYBE Cloud** from the earlier setup is not automatically adopted by this version. It is left untouched; VYBE creates and manages its own app folder so it can use the least-privilege `drive.file` permission without requiring broad access to the entire Drive.
+## Configure VYBE Cloud once
 
-## Google Cloud setup
+Create a **private Cloudflare R2 Standard bucket** (for example `vybe-library`) and an API token limited to that bucket with **Object Read & Write** permissions.
 
-1. In Google Cloud Console, select the **VYBE Cloud** project and enable **Google Drive API**.
-2. Configure Google Auth Platform as **External** and keep the publishing status at **Testing** for personal use. Add the Google account that owns the Drive library as a test user.
-3. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive.file`. This is the least-privilege Drive scope used by the app.
-4. Under **Clients**, create an OAuth client with application type **Web application**.
-5. Under **Authorized JavaScript origins**, add exactly `https://tenzinyangchen281-ui.github.io`. This version uses the browser popup token flow, so no redirect URI is required.
-6. Copy the OAuth **Client ID** (not a client secret) into VYBE's **Google OAuth Client ID** field, then press **Connect Google Drive & Sync**.
-7. Approve access for the intended Google account. The first connection creates the **VYBE Cloud Library** folder.
+On the existing Render ULTRON service, open **Environment** and add:
 
-Do not create a client secret for the browser app, and never paste a client secret or access token into VYBE, GitHub, screenshots, or chat. The Client ID is a public identifier; the app keeps short-lived access tokens in memory and does not save them in local storage.
+```dotenv
+VYBE_STORAGE_BACKEND=r2
+VYBE_R2_ACCOUNT_ID=<Cloudflare account ID>
+VYBE_R2_BUCKET=vybe-library
+VYBE_R2_ACCESS_KEY_ID=<R2 access key ID>
+VYBE_R2_SECRET_ACCESS_KEY=<R2 secret access key>
+VYBE_R2_PREFIX=vybe
+VYBE_R2_MAX_TOTAL_BYTES=7000000000
+VYBE_PAIRING_KEY=<stable private VYBE pairing key>
+```
 
-Google's Workspace API Standard Tier is available at no charge without a Google Cloud Billing account or credit card. The personal Google account's storage quota still applies: a standard account has up to 15 GB shared across Drive, Gmail, and Google Photos. VYBE cannot upload when that account storage is full.
+Generate a fresh random pairing key for the cloud service, or use the existing private PC key if preferred. The exact same cloud key must be entered in VYBE's **Private VYBE Cloud key** field. Do not put R2 credentials or the pairing key in GitHub, screenshots, browser source code, or chat messages.
 
-### Testing-mode limitation
+Save the Render environment variables and let the service redeploy. The VYBE app deliberately refuses to call the shared library connected until the API health response confirms `storage: cloudflare-r2`; this prevents accidentally treating Render's temporary filesystem as permanent storage.
 
-Google says authorizations for test users expire seven days after consent while the app remains in Testing. Google access tokens are also short-lived. VYBE therefore asks the user to reconnect from the button when the current browser session expires, and Google may show the consent flow again after the seven-day test authorization expires. Keep Testing mode for personal development; do not publish the app merely to avoid this limitation.
+The application caps its cloud library at 7,000,000,000 bytes by default, leaving headroom below Cloudflare R2's 10 GB-month Standard free-storage allowance. R2 allowances are shared across the account. Usage above free storage or operation allowances may be billed; check Cloudflare's current usage and pricing before increasing the cap.
 
 ## Move the existing PC library once
 
-The old PC library can be copied into Google Drive while the old PC service and its HTTPS tunnel are online.
+The old music files currently live on the home PC, so they cannot move to cloud until that PC is online for the transfer.
 
-1. At home, start the old ULTRON service and its existing HTTPS tunnel.
-2. Open VYBE, connect Google Drive, and confirm the shared library is working.
+1. At home, start the old ULTRON service and its existing Cloudflare Quick Tunnel.
+2. Open VYBE and expand **VYBE Cloud**. Enter the Render cloud pairing key, then choose **Connect & Sync**.
 3. Expand **Move my existing PC library to Cloud · one time**.
-4. Enter the old PC service's HTTPS tunnel URL and its existing PC pairing key, then choose **Move PC library to Google Drive**.
-5. Keep the PC and tunnel online until the transfer finishes. Verify the shared track count and play a track from Google Drive.
+4. Enter the old PC's current HTTPS tunnel URL and its existing PC pairing key, then choose **Move PC library to Cloud**.
+5. Keep the PC and tunnel online until the transfer finishes. Verify the shared track count and play a track from Cloud.
 
-The migration copies tracks from the old PC's signed playback links and imports the old playlist records. It does not delete the original PC files. Keep an independent backup of important audio files.
+The migration copies tracks through the old PC's signed playback links, uploads them to R2, de-duplicates matching audio by SHA-256, and moves playlists after tracks complete. It **does not delete the original PC files**. If it is interrupted, retrying is safe: matching audio files are de-duplicated by checksum.
 
-After migration, normal shared-library use no longer needs the home PC or its tunnel. The PC may still be used to import more files later.
+After migration, normal VYBE use no longer needs the home PC or its tunnel. The PC can still be used to import more files later, but it is not the library host.
 
 ## Local and offline music
 
 - Import audio files you own or have permission to use from your phone or PC.
 - Each device keeps its local imports and downloaded tracks in IndexedDB for offline playback.
-- The VYBE Cloud Library is shared between devices connected to the same Google account.
-- Playlists sync through the Drive playlist file; favourites remain device-local for now.
+- The VYBE Cloud library is shared between connected devices.
+- Playlists sync through the cloud API; favourites remain device-local for now.
 - Download cloud tracks to a device to keep an offline copy.
 
-Do not clear VYBE site data unless you have another copy of important local or downloaded audio. Keep independent backups of original music files. The free Google storage allowance is shared with Gmail and Photos, so monitor available account storage.
+Do not clear VYBE site data unless you have another copy of important local or downloaded audio. Keep independent backups of original music files.
+
+## Local PC development mode
+
+The ULTRON VYBE module defaults to `VYBE_STORAGE_BACKEND=local` for local Windows development and legacy installations. It stores the private library under `data/vybe/` using SQLite and local audio files. This local mode is for the PC companion and the one-time migration source; it is not the hosted cloud library.
 
 VYBE does not scrape Spotify/YouTube, bypass streaming-service downloads, or provide an unlicensed catalogue.
