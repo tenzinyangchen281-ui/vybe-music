@@ -26,6 +26,14 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 .offline-tools small{color:var(--muted);font-size:11px;line-height:1.45}
 .offline-tools button{border:1px solid #574668;border-radius:20px;background:#30283b;color:#eadbff;padding:8px 11px;font-size:11px;font-weight:700;white-space:nowrap}
 .offline-tools button:disabled{opacity:.55;cursor:default}
+.library-backup{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:12px;border:1px solid #342b40;border-radius:12px;background:rgba(20,18,27,.58)}
+.library-backup-copy{display:grid;gap:4px;min-width:180px;flex:1}
+.library-backup-copy strong{font-size:12px;color:#eee}
+.library-backup-copy small{font-size:11px;line-height:1.45;color:var(--muted)}
+.library-backup-actions{display:flex;gap:8px;flex-wrap:wrap}
+.library-backup-actions button{border:1px solid #574668;border-radius:20px;background:#30283b;color:#eadbff;padding:9px 13px;font-size:11px;font-weight:700}
+.library-backup-actions button:first-child{background:var(--purple);border-color:var(--purple);color:#160d22}
+.library-backup-actions button:disabled{opacity:.5;cursor:default}
 .sync-panel{background:rgba(20,18,27,.95);border:1px solid #393140;border-radius:14px;margin:0 0 22px;padding:13px 16px}
 .sync-panel summary{cursor:pointer;font-size:13px;font-weight:700;color:#e6d7f8;list-style:none}
 .sync-panel summary::-webkit-details-marker{display:none}
@@ -176,6 +184,10 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <div class="heading"><h2 id="viewTitle">Your library</h2><span class="count" id="count">Loading…</span></div>
  <div class="status" id="status" role="status" aria-live="polite"></div>
  <div class="offline-tools"><small id="offlineStorageStatus" role="status" aria-live="polite">Checking offline music stored on this device…</small><button id="protectOfflineStorage" type="button">Protect offline music</button></div>
+ <div class="library-backup">
+  <div class="library-backup-copy"><strong>Backup &amp; Restore</strong><small>Make a separate copy of your local audio files and playlists. Restoring merges safely; it never replaces existing songs.</small></div>
+  <div class="library-backup-actions"><button id="backupLibrary" type="button">Back up library</button><button id="restoreLibrary" type="button">Restore backup</button></div>
+ </div>
  <div id="tracks"></div>
  <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden>
 </main>
@@ -266,6 +278,207 @@ async function protectOfflineStorage(){
    :"This browser did not grant persistent-storage protection. Your tracks are still saved, but the browser may clear site data under storage pressure. Keep a backup of the originals.");
   await updateOfflineStorageStatus();
  }catch(error){say("Could not request storage protection: "+error.message);}
+}
+let libraryBackupBusy=false;
+function setLibraryBackupButtonsDisabled(disabled){
+ for(const id of ["backupLibrary","restoreLibrary"]){
+  const button=el(id);if(button)button.disabled=disabled;
+ }
+}
+function backupSafeFileName(value,index){
+ const clean=String(value||"").replace(/[\\/:*?"<>|]/g,"_").replace(/^\.+/,"").trim().slice(0,140);
+ return String(index+1).padStart(4,"0")+"-"+(clean||("track-"+(index+1)+".audio"));
+}
+async function backupLibraryToFolder(){
+ if(libraryBackupBusy)return;
+ if(!window.isSecureContext||typeof window.showDirectoryPicker!=="function"){
+  say("Full library folder backups need Chrome or Edge on a secure desktop connection. Your music has not been changed.");
+  return;
+ }
+ libraryBackupBusy=true;setLibraryBackupButtonsDisabled(true);
+ try{
+  // Open the folder picker directly from the button gesture.
+  const parent=await window.showDirectoryPicker({id:"vybe-library-backup",mode:"readwrite"});
+  const [tracks,storedPlaylists]=await Promise.all([
+   dbRequest("readonly",store=>store.getAll(),TRACK_STORE),
+   dbRequest("readonly",store=>store.getAll(),PLAYLIST_STORE)
+  ]);
+  if(!tracks.length){say("There are no locally saved tracks to back up yet.");return;}
+  const invalid=tracks.filter(track=>!track.blob||typeof track.blob.size!=="number"||track.blob.size<=0||typeof track.blob.slice!=="function");
+  if(invalid.length){
+   say("Backup stopped: "+invalid.length+" local record(s) do not contain audio data. Nothing was removed. Check those tracks before making a complete backup.");
+   return;
+  }
+  const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  const folderName="VYBE-Backup-"+stamp;
+  const backupFolder=await parent.getDirectoryHandle(folderName,{create:true});
+  const audioFolder=await backupFolder.getDirectoryHandle("audio",{create:true});
+  const manifest={
+   format:"VYBE_LIBRARY_BACKUP",
+   version:1,
+   createdAt:new Date().toISOString(),
+   trackCount:tracks.length,
+   playlistCount:(storedPlaylists||[]).length,
+   tracks:[],
+   playlists:(storedPlaylists||[]).map(playlist=>({
+    id:String(playlist.id),
+    name:String(playlist.name||"Untitled playlist"),
+    trackIds:Array.isArray(playlist.trackIds)?playlist.trackIds.map(String):[],
+    createdAt:Number(playlist.createdAt)||Date.now(),
+    updatedAt:Number(playlist.updatedAt)||Date.now(),
+    deletedAt:playlist.deletedAt?Number(playlist.deletedAt):null
+   })),
+   remoteFavourites:[...remoteFavourites()]
+  };
+  let savedBytes=0;
+  for(let i=0;i<tracks.length;i++){
+   const track=tracks[i];
+   const audioName=backupSafeFileName(track.filename||((track.name||"track")+".audio"),i);
+   const fileHandle=await audioFolder.getFileHandle(audioName,{create:true});
+   const writable=await fileHandle.createWritable();
+   try{
+    await writable.write(track.blob);
+    await writable.close();
+   }catch(error){
+    try{await writable.abort();}catch{}
+    throw error;
+   }
+   savedBytes+=Number(track.blob.size)||0;
+   const record={
+    id:String(track.id),
+    name:String(track.name||"Untitled track"),
+    filename:String(track.filename||audioName),
+    artist:String(track.artist||"Local audio"),
+    favorite:!!track.favorite,
+    addedAt:Number(track.addedAt)||Date.now(),
+    cloudId:track.cloudId?String(track.cloudId):null,
+    pendingCloudUpload:!!track.pendingCloudUpload,
+    source:track.source?String(track.source):null,
+    videoUrl:track.videoUrl?String(track.videoUrl):null,
+    blobType:String(track.blob.type||"application/octet-stream"),
+    blobSize:Number(track.blob.size)||0,
+    audioFile:"audio/"+audioName
+   };
+   manifest.tracks.push(record);
+   setOperationProgress("Backing up "+(i+1)+" of "+tracks.length+" · "+record.name,((i+1)/tracks.length)*92);
+  }
+  const manifestHandle=await backupFolder.getFileHandle("vybe-backup.json",{create:true});
+  const manifestWriter=await manifestHandle.createWritable();
+  await manifestWriter.write(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}));
+  await manifestWriter.close();
+  setOperationProgress("Backup complete · "+tracks.length+" tracks · "+formatStorageSize(savedBytes),100);
+  say("Backup complete. "+tracks.length+" audio tracks and "+manifest.playlists.length+" playlists saved in "+folderName+". Keep this folder somewhere separate from the device.");
+ }catch(error){
+  if(error&&error.name==="AbortError"){say("Backup cancelled. Your VYBE library was not changed.");}
+  else{console.error("VYBE backup failed:",error);say("Backup did not finish: "+(error.message||"Unknown file-system error")+". Your original VYBE library was not changed.");}
+ }finally{
+  libraryBackupBusy=false;setLibraryBackupButtonsDisabled(false);
+ }
+}
+async function restoreLibraryFromFolder(){
+ if(libraryBackupBusy)return;
+ if(!window.isSecureContext||typeof window.showDirectoryPicker!=="function"){
+  say("Full library restore needs Chrome or Edge on a secure desktop connection. Your music has not been changed.");
+  return;
+ }
+ libraryBackupBusy=true;setLibraryBackupButtonsDisabled(true);
+ try{
+  // The user chooses the VYBE-Backup folder itself, not its parent.
+  const backupFolder=await window.showDirectoryPicker({id:"vybe-library-restore",mode:"read"});
+  const manifestHandle=await backupFolder.getFileHandle("vybe-backup.json");
+  const manifestFile=await manifestHandle.getFile();
+  const manifest=JSON.parse(await manifestFile.text());
+  if(manifest.format!=="VYBE_LIBRARY_BACKUP"||manifest.version!==1||!Array.isArray(manifest.tracks)){
+   throw new Error("This folder is not a supported VYBE backup.");
+  }
+  const tracks=manifest.tracks;
+  const playlists=Array.isArray(manifest.playlists)?manifest.playlists:[];
+  if(!tracks.length&&!playlists.length){say("This backup contains no tracks or playlists.");return;}
+  const approved=confirm("Restore from this VYBE backup?\\n\\n"+tracks.length+" audio record(s) and "+playlists.length+" playlist(s) found.\\n\\nExisting tracks and playlists will not be overwritten; missing items will be added.");
+  if(!approved){say("Restore cancelled. Your current library was not changed.");return;}
+  let currentTracks=await dbRequest("readonly",store=>store.getAll(),TRACK_STORE);
+  const knownIds=new Set(currentTracks.map(track=>String(track.id)));
+  const knownCloudIds=new Set(currentTracks.map(track=>track.cloudId?String(track.cloudId):"").filter(Boolean));
+  const audioFolder=await backupFolder.getDirectoryHandle("audio");
+  let restored=0,duplicates=0,failed=0;
+  for(let i=0;i<tracks.length;i++){
+   const record=tracks[i];
+   if(!record||typeof record.id!=="string"||!record.id){failed++;continue;}
+   const cloudId=record.cloudId?String(record.cloudId):"";
+   if(knownIds.has(record.id)||(cloudId&&knownCloudIds.has(cloudId))){duplicates++;continue;}
+   const relative=String(record.audioFile||"");
+   const audioName=relative.startsWith("audio/")?relative.slice(6):"";
+   if(!audioName||audioName.includes("..")||/[\\/]/.test(audioName)){failed++;continue;}
+   try{
+    const audioHandle=await audioFolder.getFileHandle(audioName);
+    const audioFile=await audioHandle.getFile();
+    if(!audioFile.size||(Number(record.blobSize)>0&&audioFile.size!==Number(record.blobSize)))throw new Error("Audio file is missing or has an unexpected size.");
+    const blob=audioFile.slice(0,audioFile.size,String(record.blobType||audioFile.type||"application/octet-stream"));
+    const restoredTrack={
+     id:record.id,
+     name:String(record.name||"Restored track"),
+     filename:String(record.filename||audioFile.name),
+     artist:String(record.artist||"Local audio"),
+     favorite:!!record.favorite,
+     addedAt:Number(record.addedAt)||Date.now(),
+     blob:blob
+    };
+    if(cloudId)restoredTrack.cloudId=cloudId;
+    if(record.pendingCloudUpload||!cloudId)restoredTrack.pendingCloudUpload=true;
+    if(record.source)restoredTrack.source=String(record.source);
+    if(record.videoUrl)restoredTrack.videoUrl=String(record.videoUrl);
+    await dbRequest("readwrite",store=>store.put(restoredTrack),TRACK_STORE);
+    knownIds.add(restoredTrack.id);
+    if(cloudId)knownCloudIds.add(cloudId);
+    restored++;
+   }catch(error){
+    failed++;
+    console.warn("VYBE restore skipped a track:",record.name,error);
+   }
+   setOperationProgress("Restoring "+(i+1)+" of "+tracks.length+" · "+String(record.name||"track"),((i+1)/tracks.length)*88);
+  }
+  const currentPlaylists=await dbRequest("readonly",store=>store.getAll(),PLAYLIST_STORE);
+  const playlistById=new Map(currentPlaylists.map(playlist=>[String(playlist.id),playlist]));
+  let playlistChanges=0;
+  for(const incoming of playlists){
+   if(!incoming||typeof incoming.id!=="string"||!incoming.id)continue;
+   const incomingIds=Array.isArray(incoming.trackIds)?incoming.trackIds.map(String):[];
+   const existing=playlistById.get(incoming.id);
+   if(existing){
+    const mergedIds=[...new Set([...(Array.isArray(existing.trackIds)?existing.trackIds.map(String):[]),...incomingIds])];
+    if(mergedIds.length!==(existing.trackIds||[]).length){
+     existing.trackIds=mergedIds;
+     existing.updatedAt=Math.max(Number(existing.updatedAt)||0,Number(incoming.updatedAt)||0,Date.now());
+     await dbRequest("readwrite",store=>store.put(existing),PLAYLIST_STORE);
+     playlistChanges++;
+    }
+   }else{
+    const restoredPlaylist={
+     id:incoming.id,
+     name:String(incoming.name||"Restored playlist"),
+     trackIds:[...new Set(incomingIds)],
+     createdAt:Number(incoming.createdAt)||Date.now(),
+     updatedAt:Number(incoming.updatedAt)||Date.now(),
+     deletedAt:incoming.deletedAt?Number(incoming.deletedAt):null
+    };
+    await dbRequest("readwrite",store=>store.put(restoredPlaylist),PLAYLIST_STORE);
+    playlistChanges++;
+   }
+  }
+  if(Array.isArray(manifest.remoteFavourites)){
+   const combined=remoteFavourites();
+   for(const id of manifest.remoteFavourites)if(typeof id==="string")combined.add(id);
+   saveRemoteFavourites(combined);
+  }
+  await refresh();
+  setOperationProgress("Restore finished · "+restored+" added · "+duplicates+" already present",100);
+  say("Restore finished. "+restored+" audio track(s) added, "+duplicates+" already present, "+failed+" file(s) skipped, and "+playlistChanges+" playlist change(s) merged. Existing music was not overwritten.");
+ }catch(error){
+  if(error&&error.name==="AbortError"){say("Restore cancelled. Your current library was not changed.");}
+  else{console.error("VYBE restore failed:",error);say("Restore could not finish: "+(error.message||"Unknown backup error")+". Any tracks already restored remain saved; existing tracks were not overwritten.");}
+ }finally{
+  libraryBackupBusy=false;setLibraryBackupButtonsDisabled(false);
+ }
 }
 function setOperationProgress(label,percent=0,visible=true){
  const panel=el("operationProgress");if(!panel)return;
@@ -1336,6 +1549,8 @@ el("connectSync").addEventListener("click",connectSync);
 el("syncNow").addEventListener("click",async()=>{try{await syncAll();}catch(error){say(error.message);el("syncStatus").textContent=error.message;}});
 el("downloadAll").addEventListener("click",downloadAllRemote);
 el("protectOfflineStorage").addEventListener("click",protectOfflineStorage);
+el("backupLibrary").addEventListener("click",backupLibraryToFolder);
+el("restoreLibrary").addEventListener("click",restoreLibraryFromFolder);
 window.addEventListener("online",()=>{updateOfflineStorageStatus();render();});
 window.addEventListener("offline",()=>{updateOfflineStorageStatus();render();say("Offline mode. Tracks marked Available offline can play without ULTRON or the internet.");});
 el("importButton").onclick=el("heroImport").onclick=()=>el("fileInput").click();
@@ -1377,7 +1592,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=24",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=25",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
