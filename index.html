@@ -137,6 +137,9 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 .catalog-empty{padding:18px;border:1px dashed #49385a;border-radius:13px;color:var(--muted);font-size:13px;line-height:1.5}
 .catalog-footnote{font-size:11px;line-height:1.5;color:var(--muted);margin:14px 0}
 @media(max-width:720px){.catalog-result{grid-template-columns:48px minmax(0,1fr);grid-template-areas:"art info" ". actions";align-items:start;gap:8px;padding:10px}.catalog-art{width:48px;height:48px}.catalog-info{width:100%;min-width:0}.catalog-info strong{font-size:13px}.catalog-info small{font-size:11px}.catalog-license{font-size:10px}.catalog-actions{grid-column:2;justify-content:flex-start;gap:6px;width:100%;min-width:0;flex-wrap:wrap}.catalog-play,.catalog-download{font-size:11px;padding:8px 10px}.apple-store-badge img{height:23px}}
+.legacy-migration{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.legacy-migration summary{font-size:12px;color:#cbb6df}
+.legacy-migration .sync-status{line-height:1.55}
 </style>
 </head>
 <body>
@@ -156,13 +159,22 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 <main class="main">
  <div class="top"><input class="search" id="search" type="search" placeholder="⌕  Search your songs..."><span class="tagline">YOUR PERSONAL MUSIC SPACE</span></div>
  <details class="sync-panel" id="syncPanel">
-  <summary>↔ ULTRON Sync · Share your music between devices</summary>
+  <summary>↔ VYBE Cloud · Your music follows you</summary>
   <div class="sync-fields">
-   <input id="syncUrl" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url">
-   <input id="syncKey" type="password" placeholder="Private pairing key" autocomplete="off">
+   <input id="syncUrl" type="url" inputmode="url" value="https://ultron-a316.onrender.com" placeholder="https://ultron-a316.onrender.com" autocomplete="url">
+   <input id="syncKey" type="password" placeholder="Private VYBE Cloud key" autocomplete="off">
    <div class="sync-actions"><button class="sync-connect" id="connectSync" type="button">Connect &amp; Sync</button><button class="sync-secondary" id="syncNow" type="button">Sync now</button><button class="sync-secondary" id="downloadAll" type="button" disabled>Download all for offline (0)</button></div>
-   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Start ULTRON with the VYBE module and its existing Cloudflare Tunnel, then enter the same HTTPS URL and private pairing key on both devices.</p>
+   <p class="sync-status" id="syncStatus" role="status" aria-live="polite">Connect to the VYBE Cloud library. Once set up, the shared library and playlists work even when your home PC is off.</p>
   </div>
+  <details class="legacy-migration" id="legacyMigration">
+   <summary>Move my existing PC library to Cloud · one time</summary>
+   <div class="sync-fields">
+    <input id="legacySyncUrl" type="url" inputmode="url" placeholder="Old home-PC HTTPS tunnel URL" autocomplete="url">
+    <input id="legacySyncKey" type="password" placeholder="Old PC pairing key" autocomplete="off">
+    <div class="sync-actions"><button class="sync-secondary" id="migrateLegacy" type="button">Move PC library to Cloud</button></div>
+    <p class="sync-status" id="legacyMigrationStatus" role="status" aria-live="polite">Run this once while your home PC and old tunnel are online. It copies tracks and playlists to VYBE Cloud; it does not delete the PC originals.</p>
+   </div>
+  </details>
  </details>
  <div class="operation-progress" id="operationProgress" hidden>
   <div class="operation-progress-meta"><span id="operationProgressLabel">Ready</span><strong id="operationProgressPercent">0%</strong></div>
