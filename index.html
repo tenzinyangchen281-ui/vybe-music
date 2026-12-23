@@ -854,7 +854,7 @@ async function importFiles(files){
  let added=0, imported=[];
  for(const file of files){
   if(!file.type.startsWith("audio/")&&!/\.(mp3|m4a|aac|wav|ogg|flac|opus|aiff|aif)$/i.test(file.name))continue;
-  const track={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),name:titleFromFile(file.name),filename:file.name,artist:"Local audio",blob:file,favorite:false,addedAt:Date.now()};
+  const track={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()),name:titleFromFile(file.name),filename:file.name,artist:"Local audio",blob:file,favorite:false,pendingCloudUpload:true,addedAt:Date.now()};
   await dbRequest("readwrite",s=>s.put(track));added++;imported.push(track);
  }
  await refresh();
@@ -866,7 +866,7 @@ async function importFiles(files){
    ? added+" track(s) saved locally · "+result.uploaded+" synced · "+result.failed.length+" failed."
    : added+" track(s) saved and synced to VYBE Cloud.");
  }else{
-  say(added?added+" track(s) saved on this device. Connect VYBE Cloud to share them.":"No supported audio files selected.");
+  say(added?added+" track(s) saved on this device. They will upload when you connect ULTRON Sync and press Sync now.":"No supported audio files selected.");
  }
 }
 async function toggleFavorite(id){
@@ -1067,13 +1067,14 @@ async function uploadLocalTrack(track,onProgress=null){
  const result=await uploadTrackRequest(data,onProgress);
  if(!result.track||!result.track.id)throw new Error("ULTRON returned an invalid upload response.");
  track.cloudId=result.track.id;
+ delete track.pendingCloudUpload;
  await dbRequest("readwrite",s=>s.put(track));
  const current=library.find(item=>item.id===track.id);
  if(current)current.cloudId=track.cloudId;
  return true;
 }
 async function uploadTracksWithProgress(tracks,context="Sync"){
- const pending=tracks.filter(track=>track.blob&&!track.cloudId&&track.source!=="audius"&&track.source!=="openverse");
+ const pending=tracks.filter(track=>track.pendingCloudUpload===true&&track.blob&&!track.cloudId&&track.source!=="audius"&&track.source!=="openverse");
  let uploaded=0;const failed=[];
  if(!pending.length){
   setOperationProgress("No pending uploads · checking shared library…",85);
@@ -1169,13 +1170,17 @@ async function syncAll(){
   setOperationProgress("Checking your PC connection…",10);
   const health=await apiRequest("/api/vybe/health");
   if(!health.ok)throw new Error("ULTRON did not confirm the connection. Check that your PC is awake and ULTRON is running.");
-  setOperationProgress("Refreshing your shared PC library and playlists…",55);
+  setOperationProgress("Uploading new imports only…",25);
+  const uploadResult=await uploadTracksWithProgress(library,"Sync");
+  setOperationProgress("Refreshing your shared PC library and playlists…",80);
   await fetchRemoteTracks();
   await syncPlaylists();
-  const summary="Connected to ULTRON on your PC · "+remoteTracks.length+" shared tracks. Existing offline music was left on this device.";
+  const uploadNote=uploadResult.uploaded?" · "+uploadResult.uploaded+" new import(s) uploaded":"";
+  const failedNote=uploadResult.failed.length?" · "+uploadResult.failed.length+" new import(s) still pending":"";
+  const summary="Connected to ULTRON on your PC · "+remoteTracks.length+" shared tracks"+uploadNote+failedNote+".";
   say(summary);
-  el("syncStatus").textContent=summary+" New imports upload while connected. Keep the PC and tunnel running for live sync and streaming; downloaded songs work offline.";
-  setOperationProgress("PC library refreshed · "+remoteTracks.length+" shared tracks · no old-library upload",100);
+  el("syncStatus").textContent=summary+" Only imports made in this version are queued for upload; your existing offline collection is never bulk-uploaded. Keep the PC and tunnel running for live sync and streaming; downloaded songs work offline.";
+  setOperationProgress("PC library refreshed · "+remoteTracks.length+" shared tracks · existing offline collection untouched",100);
  }catch(error){
   setOperationProgress("Connection failed · "+error.message,0);
   throw error;
