@@ -1191,19 +1191,18 @@ async function syncAll(){
  syncInProgress=true;
  el("connectSync").disabled=true;el("syncNow").disabled=true;
  try{
-  setOperationProgress("Connecting to VYBE Cloud…",0);
+  setOperationProgress("Checking VYBE Cloud connection…",10);
   const health=await apiRequest("/api/vybe/health");
   if(!health.ok)throw new Error("VYBE Cloud did not confirm its connection.");
   if(health.storage!=="cloudflare-r2")throw new Error("Durable VYBE Cloud storage is not enabled on this server yet.");
-  const result=await uploadTracksWithProgress(library,"Sync");
-  setOperationProgress("Refreshing cloud library and playlists…",96);
+  // Connecting or refreshing must never bulk-upload the device's existing offline library.
+  setOperationProgress("Refreshing shared music and playlists…",55);
   await fetchRemoteTracks();
   await syncPlaylists();
-  const failureText=result.failed.length?" · "+result.failed.length+" failed":"";
-  const uploadedText=result.uploaded+" uploaded from this device";
-  say("Connected to VYBE Cloud · "+remoteTracks.length+" shared tracks · "+uploadedText+failureText+".");
-  el("syncStatus").textContent="VYBE Cloud connected · "+remoteTracks.length+" shared tracks"+(result.failed.length?" · "+result.failed.length+" uploads failed":" · all pending uploads complete")+". Your home PC can be off.";
-  setOperationProgress("Cloud sync complete · "+remoteTracks.length+" shared tracks"+failureText,100);
+  const summary="Connected to VYBE Cloud · "+remoteTracks.length+" shared tracks. Existing offline music was left on this device.";
+  say(summary);
+  el("syncStatus").textContent=summary+" New imports can sync when you add them. Use the separate one-time PC migration only when you intentionally want to copy the old PC library.";
+  setOperationProgress("VYBE Cloud connected · "+remoteTracks.length+" shared tracks · no local uploads",100);
  }catch(error){
   setOperationProgress("Sync failed · "+error.message,0);
   throw error;
