@@ -288,7 +288,7 @@ function renderTrackRow(track,playlistContext){
  const info=document.createElement("div");info.className="info";
  const name=document.createElement("strong");name.textContent=track.name;
  const artist=document.createElement("small");
- const availability=track.remoteOnly?" · VYBE Cloud":track.blob?" · Available offline":track.cloudId?" · Synced":"";
+ const availability=track.remoteOnly?" · Shared PC":track.blob?" · Available offline":track.cloudId?" · Synced":"";
  artist.textContent=(track.artist||"Local audio")+availability;
  info.append(name,artist);
  row.append(cover,info,button("▶","",()=>playTrack(track.id,(playlistContext?playlistTracks(playlistContext):queueTracksForCurrentView()).map(item=>item.id))));
@@ -492,7 +492,7 @@ function openTrackMenu(track,playlistContext=null){
  if(playlistContext){
   addTrackAction("Remove from this playlist","−",async()=>{closeTrackMenu();await removeFromPlaylist(track);},{danger:true});
  }
- addTrackAction(track.remoteOnly?"Delete from shared VYBE Cloud":"Remove from this device","▣",async()=>{
+ addTrackAction(track.remoteOnly?"Delete from shared PC library":"Remove from this device","▣",async()=>{
   closeTrackMenu();await removeTrack(track.id);
  },{danger:true});el("trackActionBackdrop").hidden=false;
 }
@@ -864,7 +864,7 @@ async function importFiles(files){
   catch(error){say("Saved locally; shared-library refresh failed: "+error.message);setOperationProgress("Upload finished; refresh failed: "+error.message,100);return;}
   say(result.failed.length
    ? added+" track(s) saved locally · "+result.uploaded+" synced · "+result.failed.length+" failed."
-   : added+" track(s) saved and synced to VYBE Cloud.");
+   : added+" track(s) saved and synced to your PC library.");
  }else{
   say(added?added+" track(s) saved on this device. They will upload when you connect ULTRON Sync and press Sync now.":"No supported audio files selected.");
  }
@@ -884,15 +884,15 @@ async function removeLocalOnlyTrackFromPlaylists(trackId){
 async function removeTrack(id){
  const local=library.find(x=>x.id===id);
  if(local){
-  const message=local.cloudId?"Remove the downloaded/local copy from this device? The VYBE Cloud copy will remain.":"Remove this track from this device?";
+  const message=local.cloudId?"Remove the downloaded/local copy from this device? The PC library copy will remain.":"Remove this track from this device?";
   if(!confirm(message))return;
   if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}currentId=null;el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";el("toggle").textContent="▶";}
   if(!local.cloudId)await removeLocalOnlyTrackFromPlaylists(local.id);
   await dbRequest("readwrite",s=>s.delete(id));await refresh();return;
  }
  const remote=remoteTracks.find(x=>x.id===id);
- if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the shared VYBE Cloud library for all devices?')){
-  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();currentId=null;el("toggle").textContent="▶";el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";}await syncPlaylists();render();say("Track deleted from VYBE Cloud.");}
+ if(remote && hasSyncConfig() && confirm('Delete "'+remote.name+'" from the shared PC library for all connected devices?')){
+  try{await apiRequest("/api/vybe/tracks/"+encodeURIComponent(id),{method:"DELETE"});remoteTracks=remoteTracks.filter(x=>x.id!==id);if(currentId===id){audio.pause();audio.removeAttribute("src");audio.load();currentId=null;el("toggle").textContent="▶";el("progress").value=0;el("nowTitle").textContent="Nothing playing";el("nowArtist").textContent="Choose a track from your library";}await syncPlaylists();render();say("Track deleted from the PC library.");}
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
@@ -914,7 +914,7 @@ async function playTrack(id,queueIds=null){
   currentId=id;
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this cloud track."));
-  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
+  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from your PC";
  }catch(error){say("Cannot reach VYBE Cloud: "+error.message);}
 }
 function downloadAudioRequest(url,onProgress){
