@@ -1325,7 +1325,7 @@ async function apiRequestAt(base,key,path,options={}){
   if(!navigator.onLine){
    throw new Error("This device is offline. Reconnect to the internet before syncing; locally saved music remains available.");
   }
-  throw new Error("Cannot reach VYBE Cloud at this HTTPS address. The pairing key has not been checked yet. Keep the ULTRON server and Cloudflare Tunnel running in separate terminals, and make sure cloudflared targets the exact port printed by Uvicorn. If Uvicorn says 8001, run: cloudflared tunnel --url http://127.0.0.1:8001. If it says 8000, use 8000 instead. Then paste the NEW trycloudflare URL into VYBE. Your offline tracks are unaffected.");
+  throw new Error("Cannot reach VYBE Cloud at this HTTPS address. Check the permanent Worker URL and confirm the cloud service has been deployed. Your offline music on this device is unaffected.");
  }
  if(!response.ok){
   let detail="Request failed ("+response.status+").";
@@ -1498,10 +1498,11 @@ async function connectSync(){
  try{
   const base=syncBase(),key=el("syncKey").value.trim();
   if(!key)throw new Error("Enter your private VYBE Cloud pairing key.");
+  localStorage.setItem("vybeCloudApiUrl",base);
+  localStorage.setItem("vybeCloudKey",key);
+  // Preserve legacy entries so older installed VYBE versions remain connected.
   localStorage.setItem("vybePcSyncUrl",base);
   localStorage.setItem("vybePcSyncKey",key);
-  localStorage.removeItem("vybeCloudSyncUrl");
-  localStorage.removeItem("vybeCloudSyncKey");
   el("connectSync").disabled=true;el("connectSync").textContent="Connecting…";
   await syncAll();
  }catch(error){say(error.message);el("syncStatus").textContent=error.message;}
@@ -1521,6 +1522,8 @@ function isPcSyncUrl(value){
 }
 async function restoreSync(){
  const searchValue=el("search").value.trim();
+ const savedCloudUrl=localStorage.getItem("vybeCloudApiUrl")||"";
+ const savedCloudKey=localStorage.getItem("vybeCloudKey")||"";
  const savedPcUrl=localStorage.getItem("vybePcSyncUrl")||"";
  const savedPcKey=localStorage.getItem("vybePcSyncKey")||"";
  const legacyUrl=localStorage.getItem("vybeLegacySyncUrl")||"";
@@ -1531,25 +1534,25 @@ async function restoreSync(){
  // Older versions sometimes had the live Quick Tunnel pasted into song search.
  // Move it into the correct connection field instead of searching for that URL.
  const currentTunnel=isQuickTunnelUrl(searchValue)?searchValue:"";
- const pcUrl=currentTunnel||savedPcUrl||(isPcSyncUrl(legacyUrl)?legacyUrl:"")||(isPcSyncUrl(oldUrl)?oldUrl:"");
- const pcKey=savedPcKey||legacyKey||(isPcSyncUrl(oldUrl)?oldKey:"");
+ const cloudUrl=currentTunnel||savedCloudUrl||savedPcUrl||(isPcSyncUrl(legacyUrl)?legacyUrl:"")||(isPcSyncUrl(oldUrl)?oldUrl:"");
+ const cloudKey=savedCloudKey||savedPcKey||legacyKey||(isPcSyncUrl(oldUrl)?oldKey:"");
 
- el("syncUrl").value=pcUrl;
- el("syncKey").value=pcKey;
+ el("syncUrl").value=cloudUrl;
+ el("syncKey").value=cloudKey;
  if(currentTunnel)el("search").value="";
 
  localStorage.removeItem("vybeCloudSyncUrl");
  localStorage.removeItem("vybeCloudSyncKey");
- if(pcUrl)localStorage.setItem("vybePcSyncUrl",pcUrl);
- if(pcKey)localStorage.setItem("vybePcSyncKey",pcKey);
+ if(cloudUrl){localStorage.setItem("vybeCloudApiUrl",cloudUrl);localStorage.setItem("vybePcSyncUrl",cloudUrl);}
+ if(cloudKey){localStorage.setItem("vybeCloudKey",cloudKey);localStorage.setItem("vybePcSyncKey",cloudKey);}
 
- if(pcUrl&&pcKey){
+ if(cloudUrl&&cloudKey){
   el("syncPanel").open=true;
   if(!navigator.onLine){el("syncStatus").textContent="You are offline. Saved music remains available; VYBE Cloud sync will resume when you reconnect.";}
   else{try{await syncAll();}catch(error){el("syncStatus").textContent="VYBE Cloud unavailable. "+error.message;}}
  }else{
   el("syncPanel").open=true;
-  el("syncStatus").textContent=pcUrl
+  el("syncStatus").textContent=cloudUrl
    ?"VYBE Cloud URL restored. Enter your private VYBE Cloud pairing key."
    :"Paste the permanent HTTPS VYBE Cloud API URL and your private VYBE pairing key here.";
  }
@@ -1609,7 +1612,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=27",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=28",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
