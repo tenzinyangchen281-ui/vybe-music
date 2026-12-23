@@ -10,7 +10,7 @@ VYBE is a personal music-player PWA hosted on GitHub Pages. Its shared library A
 - **Home PC:** optional after the one-time library migration. It is not the normal music server.
 - **Offline playback:** imports and downloaded tracks remain stored in each device's IndexedDB.
 
-In cloud mode, VYBE library listing, uploads, playback, downloads, and playlist sync use Render + R2. The PC may be switched off. Render's free web service can sleep while idle, so the first request after inactivity may take longer; the R2 music objects and manifest remain durable across restarts and deploys.
+In cloud mode, VYBE library listing, playback, downloads, and playlist sync use Render + R2. Connecting or refreshing never bulk-uploads the device's existing offline library. Newly imported tracks can upload as they are imported. Use the separate one-time PC migration only when you intentionally want to copy the old PC library. The PC may be switched off. Render's free web service can sleep while idle, so the first request after inactivity may take longer; the R2 music objects and manifest remain durable across restarts and deploys.
 
 ## Configure VYBE Cloud once
 
