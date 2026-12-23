@@ -1576,6 +1576,8 @@ async function vybeGoogleUploadBlob(blob,metadata,onProgress=null,existingFileId
   request.open("PUT",uploadUrl,true);
   request.setRequestHeader("Authorization","Bearer "+vybeGoogleAccessToken);
   request.setRequestHeader("Content-Type",mime);
+  // Google Drive resumable uploads require the byte range for this single-chunk PUT.
+  if(blob.size>0)request.setRequestHeader("Content-Range","bytes 0-"+(blob.size-1)+"/"+blob.size);
   request.upload.onprogress=event=>{
    if(event.lengthComputable&&typeof onProgress==="function")onProgress(event.loaded,event.total);
   };
