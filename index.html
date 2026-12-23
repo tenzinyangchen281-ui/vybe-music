@@ -1030,6 +1030,7 @@ function normaliseApiBase(value,label){
  if(!raw)throw new Error("Enter the "+label+" HTTPS address.");
  let parsed;
  try{parsed=new URL(raw);}catch{throw new Error("Enter a valid HTTPS "+label+" address.");}
+ if(parsed.hostname.toLowerCase().endsWith(".onrender.com"))throw new Error("VYBE is on the free PC-hosted setup now. Use the current Cloudflare trycloudflare.com URL for ULTRON on your PC, not the old Render address.");
  if(parsed.protocol!=="https:" && !["localhost","127.0.0.1"].includes(parsed.hostname)){
   throw new Error("Use HTTPS for the "+label+" connection.");
  }
@@ -1037,6 +1038,20 @@ function normaliseApiBase(value,label){
  return parsed.origin;
 }
 function syncBase(){return normaliseApiBase(el("syncUrl").value,"ULTRON PC tunnel");}
+async function apiRequestAt(base,key,path,options={}){
+ if(!key)throw new Error("Enter the VYBE pairing key printed by ULTRON on your PC.");
+ const headers=new Headers(options.headers||{});
+ headers.set("Authorization","Bearer "+key);
+ const response=await fetch(base+path,{...options,headers});
+ if(!response.ok){
+  let detail="Request failed ("+response.status+").";
+  try{const body=await response.json();if(body.detail)detail=body.detail;}catch{}
+  if(response.status===401)detail="ULTRON rejected this VYBE pairing key. Use the exact VYBE PAIRING KEY printed in the ULTRON terminal on this PC (also saved in data/vybe/pairing-key.txt). The old Render key is different.";
+  else if(response.status===404)detail="This address does not expose ULTRON's VYBE API. Use the current Cloudflare tunnel URL for the PC running ULTRON.";
+  throw new Error(detail);
+ }
+ return response.status===204?null:response.json();
+}
 async function apiRequest(path,options={}){
  return apiRequestAt(syncBase(),el("syncKey").value.trim(),path,options);
 }
@@ -1298,7 +1313,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js",{scope:appScope}).then(()=>say("VYBE is ready. Your music library stays on this device.")).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=23",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
