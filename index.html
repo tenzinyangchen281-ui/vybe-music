@@ -531,8 +531,11 @@ function button(label,cls,action){
  return b;
 }
 function allTracks(){
- const linked=new Set(library.map(t=>t.cloudId).filter(Boolean));
- return [...library,...remoteTracks.filter(t=>!linked.has(t.id)).map(t=>({...t,cloudId:t.id,remoteOnly:true,favorite:remoteFavourites().has(t.id)}))];
+ // The first cloud migration preserves existing PC track IDs. Treat both a
+ // local record's id and its cloudId as linked, avoiding duplicate rows when
+ // an old local library record is also present in VYBE Cloud.
+ const linked=new Set(library.flatMap(track=>[track.id,track.cloudId]).filter(Boolean));
+ return [...library,...remoteTracks.filter(track=>!linked.has(track.id)).map(track=>({...track,cloudId:track.id,remoteOnly:true,favorite:remoteFavourites().has(track.id)}))];
 }
 function playlistTracks(playlist){
  const ids=new Set(playlist.trackIds||[]);
