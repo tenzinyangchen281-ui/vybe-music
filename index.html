@@ -1165,8 +1165,24 @@ async function removeTrack(id){
  }
 }
 
-// Media Session: lets iOS/Android lock-screen and supported headset controls
-// invoke the same track navigation as VYBE's visible buttons.
+// Media Session: register track actions after playback begins.
+// iOS may ignore next/previous handlers registered only at page startup.
+function registerVYBEMediaActions(){
+ if(!("mediaSession" in navigator))return;
+ const handlers={
+  play:()=>audio.play().catch(()=>{}),
+  pause:()=>audio.pause(),
+  nexttrack:()=>{moveTrack(1);},
+  previoustrack:()=>{moveTrack(-1);}
+ };
+ try{navigator.mediaSession.setActionHandler("seekbackward",null);}catch(error){}
+ try{navigator.mediaSession.setActionHandler("seekforward",null);}catch(error){}
+ for(const [action,handler] of Object.entries(handlers)){
+  try{navigator.mediaSession.setActionHandler(action,handler);}
+  catch(error){console.debug("VYBE media action unavailable:",action,error);}
+ }
+ try{navigator.mediaSession.playbackState=audio.paused?"paused":"playing";}catch(error){}
+}
 function updateMediaSession(title,artist){
  if(!("mediaSession" in navigator))return;
  try{
@@ -1176,20 +1192,11 @@ function updateMediaSession(title,artist){
    album:"VYBE",
    artwork:[]
   });
-  navigator.mediaSession.playbackState=audio.paused?"paused":"playing";
  }catch(error){console.debug("VYBE Media Session metadata:",error);}
 }
 if("mediaSession" in navigator){
- const mediaActions={
-  play:()=>{if(audio.src)audio.play().catch(()=>{});},
-  pause:()=>audio.pause(),
-  nexttrack:()=>moveTrack(1),
-  previoustrack:()=>moveTrack(-1),
-
- };
- for(const [action,handler] of Object.entries(mediaActions)){
-  try{navigator.mediaSession.setActionHandler(action,handler);}catch(error){console.debug("Media action unavailable:",action);}
- }
+ try{navigator.mediaSession.setActionHandler("seekbackward",null);}catch(error){}
+ try{navigator.mediaSession.setActionHandler("seekforward",null);}catch(error){}
 }
 
 async function playTrack(id,queueIds=null){
@@ -1734,6 +1741,7 @@ audio.addEventListener("timeupdate",()=>{if(audio.duration)el("progress").value=
 el("progress").oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(el("progress").value)/100;};
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
 audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
+audio.addEventListener("playing",()=>registerVYBEMediaActions());
 audio.addEventListener("pause",()=>{el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
 audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
 audio.addEventListener("ended",()=>moveTrack(1));
@@ -1744,7 +1752,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=31",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=32",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
