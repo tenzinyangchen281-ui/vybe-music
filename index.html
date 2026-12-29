@@ -1745,7 +1745,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=29",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=30",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
