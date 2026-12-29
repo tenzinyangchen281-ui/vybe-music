@@ -192,7 +192,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
  <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden>
 </main>
 </div>
-<footer class="player">
+<footer class="player" id="player">
  <div class="now"><strong id="nowTitle">Nothing playing</strong><small id="nowArtist">Choose a track from your library</small></div>
  <div class="controls"><button id="prev" aria-label="Previous track">⏮</button><button class="play" id="toggle" aria-label="Play">▶</button><button id="next" aria-label="Next track">⏭</button><button id="videoMode" class="video-mode-button" type="button" aria-label="Watch music video" title="Watch music video" disabled>▣ Video</button></div>
  <div class="progress-wrap"><input class="progress" id="progress" type="range" min="0" max="100" value="0" aria-label="Seek"></div>
@@ -224,7 +224,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
   <p class="music-video-note">Music video plays online through YouTube's official player. Your downloaded VYBE copy remains audio-only for offline listening.</p>
  </section>
 </div>
-<audio id="audio" preload="metadata"></audio>
+<audio id="audio" preload="auto" playsinline></audio>
 <script>
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
@@ -1014,7 +1014,7 @@ function playApplePreview(track){
  currentId="apple:"+track.trackId;activeCatalogPlayback={provider:"apple"};
  el("progress").value=0;
  el("nowTitle").textContent=track.trackName||"Apple Music preview";
- el("nowArtist").textContent=(track.artistName||"Artist")+" · 30-second preview";
+ el("nowArtist").textContent=(track.artistName||"Artist")+" · 30-second preview";updateMediaSession(track.trackName||"Apple Music preview",track.artistName||"Artist");
  say("30-second promotional preview · Provided courtesy of iTunes. Open the Apple Music badge for the full track.");
  audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play to start the preview."));
 }
@@ -1025,7 +1025,7 @@ async function playOpenverseResult(raw,queue=openverseResults){
  currentId="openverse:"+raw.id;activeCatalogPlayback={provider:"openverse",tracks:queue.slice()};
  el("progress").value=0;
  el("nowTitle").textContent=raw.title||"Open-licensed track";
- el("nowArtist").textContent=(raw.creator||"Independent artist")+" · Streaming online · "+String(raw.license||"open licence").toUpperCase();
+ el("nowArtist").textContent=(raw.creator||"Independent artist")+" · Streaming online · "+String(raw.license||"open licence").toUpperCase();updateMediaSession(raw.title||"Open-licensed track",raw.creator||"Independent artist");
  say("Streaming open-licensed music · "+(raw.title||"track"));
  audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("This source could not start playback. Open the source page instead."));
 }
@@ -1164,6 +1164,35 @@ async function removeTrack(id){
   catch(error){say("Could not delete the shared track: "+error.message);}
  }
 }
+
+// Media Session: lets iOS/Android lock-screen and supported headset controls
+// invoke the same track navigation as VYBE's visible buttons.
+function updateMediaSession(title,artist){
+ if(!("mediaSession" in navigator))return;
+ try{
+  navigator.mediaSession.metadata=new MediaMetadata({
+   title:String(title||"VYBE"),
+   artist:String(artist||""),
+   album:"VYBE",
+   artwork:[]
+  });
+  navigator.mediaSession.playbackState=audio.paused?"paused":"playing";
+ }catch(error){console.debug("VYBE Media Session metadata:",error);}
+}
+if("mediaSession" in navigator){
+ const mediaActions={
+  play:()=>{if(audio.src)audio.play().catch(()=>{});},
+  pause:()=>audio.pause(),
+  nexttrack:()=>moveTrack(1),
+  previoustrack:()=>moveTrack(-1),
+  seekbackward:details=>{if(Number.isFinite(audio.currentTime))audio.currentTime=Math.max(0,audio.currentTime-(details.seekOffset||10));},
+  seekforward:details=>{if(Number.isFinite(audio.currentTime)&&Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+(details.seekOffset||10));}
+ };
+ for(const [action,handler] of Object.entries(mediaActions)){
+  try{navigator.mediaSession.setActionHandler(action,handler);}catch(error){console.debug("Media action unavailable:",action);}
+ }
+}
+
 async function playTrack(id,queueIds=null){
  if(Array.isArray(queueIds))playbackQueueIds=queueIds.slice();
  const local=library.find(x=>x.id===id);
@@ -1175,7 +1204,7 @@ async function playTrack(id,queueIds=null){
   }
   if(currentURL)URL.revokeObjectURL(currentURL);
   audio.pause();currentURL=URL.createObjectURL(blob);currentId=id;audio.src=currentURL;el("progress").value=0;
-  el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";
+  el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";updateMediaSession(local.name,local.artist||"Local audio");
   audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(error=>say("Could not play this saved file: "+(error.message||"tap Play again or re-import the original file.")));
   return;
  }
@@ -1189,7 +1218,7 @@ async function playTrack(id,queueIds=null){
   currentId=id;
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);el("progress").value=0;
   audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this cloud track."));
-  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
+  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";updateMediaSession(remote.name,remote.artist||"Local audio");
  }catch(error){say("Cannot reach VYBE Cloud: "+error.message);}
 }
 function downloadAudioRequest(url,onProgress){
@@ -1683,11 +1712,30 @@ document.addEventListener("keydown",event=>{
 });
 el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
 el("prev").onclick=()=>moveTrack(-1);el("next").onclick=()=>moveTrack(1);
+
+// Horizontal swipe on the player changes tracks; ignore gestures on sliders/buttons.
+(function enablePlayerSwipe(){
+ const surface=el("player")||document.querySelector(".player");
+ if(!surface)return;
+ let startX=0,startY=0,tracking=false;
+ surface.addEventListener("touchstart",event=>{
+  if(event.touches.length!==1||event.target.closest("button,input,a")){tracking=false;return;}
+  startX=event.touches[0].clientX;startY=event.touches[0].clientY;tracking=true;
+ },{passive:true});
+ surface.addEventListener("touchend",event=>{
+  if(!tracking||!event.changedTouches.length)return;
+  tracking=false;
+  const dx=event.changedTouches[0].clientX-startX;
+  const dy=event.changedTouches[0].clientY-startY;
+  if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.25)moveTrack(dx<0?1:-1);
+ },{passive:true});
+})();
+
 audio.addEventListener("timeupdate",()=>{if(audio.duration)el("progress").value=audio.currentTime/audio.duration*100;});
 el("progress").oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(el("progress").value)/100;};
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
-audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();});
-audio.addEventListener("pause",()=>el("toggle").textContent="▶");
+audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
+audio.addEventListener("pause",()=>{el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
 audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
 audio.addEventListener("ended",()=>moveTrack(1));
 (async()=>{try{db=await openDB();await refresh();audio.volume=.8;await restoreSync();if("serviceWorker"in navigator){
