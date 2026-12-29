@@ -1185,8 +1185,7 @@ if("mediaSession" in navigator){
   pause:()=>audio.pause(),
   nexttrack:()=>moveTrack(1),
   previoustrack:()=>moveTrack(-1),
-  seekbackward:details=>{if(Number.isFinite(audio.currentTime))audio.currentTime=Math.max(0,audio.currentTime-(details.seekOffset||10));},
-  seekforward:details=>{if(Number.isFinite(audio.currentTime)&&Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+(details.seekOffset||10));}
+
  };
  for(const [action,handler] of Object.entries(mediaActions)){
   try{navigator.mediaSession.setActionHandler(action,handler);}catch(error){console.debug("Media action unavailable:",action);}
@@ -1745,7 +1744,7 @@ audio.addEventListener("ended",()=>moveTrack(1));
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=30",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=31",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
