@@ -1401,7 +1401,7 @@ function moveTrack(step){
  if(!next)return;
  return playTrack(next.id,ids);
 }
-async function advanceAfterSongEnded(){
+async async function advanceAfterSongEnded(){
  const endedId=currentId;
  if(automaticAdvanceInProgress||endedTrackId===endedId)return;
  automaticAdvanceInProgress=true;endedTrackId=endedId;
