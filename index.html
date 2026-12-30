@@ -1799,7 +1799,15 @@ document.addEventListener("keydown",event=>{
  if(event.key==="Escape"&&!el("musicVideoBackdrop").hidden)closeMusicVideo();
 });
 el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
-el("prev").onclick=()=>moveTrack(-1);el("next").onclick=()=>moveTrack(1);
+async function requestTrackChange(step){
+ try{
+  await moveTrack(step);
+ }catch(error){
+  console.error("VYBE track change failed:",error);
+  say("Could not change track: "+(error.message||"Please try again."));
+ }
+}
+el("prev").onclick=()=>requestTrackChange(-1);el("next").onclick=()=>requestTrackChange(1);
 
 // Horizontal swipe on the player changes tracks; ignore gestures on sliders/buttons.
 (function enablePlayerSwipe(){
