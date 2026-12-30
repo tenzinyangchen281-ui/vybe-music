@@ -1419,7 +1419,7 @@ function moveTrack(step){
  if(!next)return;
  return playTrack(next.id,ids);
 }
-async async function advanceAfterSongEnded(){
+async function advanceAfterSongEnded(){
  const endedId=currentId;
  if(automaticAdvanceInProgress||endedTrackId===endedId)return;
  automaticAdvanceInProgress=true;endedTrackId=endedId;
