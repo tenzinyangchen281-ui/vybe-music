@@ -231,6 +231,7 @@ const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists",
 let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null, playbackQueueIds=[];
 let playNextIds=[], queuedTrackIds=[], activeActionTrack=null, activeActionPlaylist=null;
 let automaticAdvanceInProgress=false;
+let endedTrackId=null;
 const playbackTokenCache=new Map(), playbackTokenRequests=new Map();
 let videoResumeAudio=false, videoModalTrackId=null;
 const VIDEO_LINKS_KEY="vybe-track-video-links";
@@ -1342,6 +1343,15 @@ async function downloadAllRemote(){
   el("downloadAll").textContent="Download all for offline ("+remoteTracks.length+")";
  }
 }
+function resolveQueuedTrack(key,available=allTracks()){
+ return available.find(track=>track.id===key||track.cloudId===key)||null;
+}
+function getActiveQueue(){
+ const available=allTracks();
+ const ids=playbackQueueIds.length?playbackQueueIds:queueTracksForCurrentView().map(track=>track.id);
+ const tracks=ids.map(key=>resolveQueuedTrack(key,available)).filter(Boolean);
+ return {ids:tracks.map(track=>track.id),tracks};
+}
 function moveTrack(step){
  if(activeCatalogPlayback?.provider==="apple"){
   activeCatalogPlayback=null;audio.pause();el("toggle").textContent="▶";
@@ -1357,39 +1367,36 @@ function moveTrack(step){
  }
  const available=allTracks();
  if(step>0){
-  const nextId=playNextIds.length?playNextIds.shift():queuedTrackIds.length?queuedTrackIds.shift():null;
-  if(nextId){
-   const queued=available.find(track=>track.id===nextId||track.cloudId===nextId);
+  while(playNextIds.length||queuedTrackIds.length){
+   const nextId=playNextIds.length?playNextIds.shift():queuedTrackIds.shift();
+   const queued=resolveQueuedTrack(nextId,available);
    if(queued)return playTrack(queued.id,playbackQueueIds);
   }
  }
- const sourceIds=playbackQueueIds.length?playbackQueueIds:queueTracksForCurrentView().map(track=>track.id);
- const tracks=sourceIds.map(key=>available.find(track=>track.id===key||track.cloudId===key)).filter(Boolean);
+ const {ids,tracks}=getActiveQueue();
  if(!tracks.length){say("There are no tracks available in this playback queue.");return;}
- let index=tracks.findIndex(track=>track.id===currentId||track.cloudId===currentId);
- if(index<0){
-  const current=available.find(track=>track.id===currentId||track.cloudId===currentId);
-  if(current)index=tracks.findIndex(track=>track.id===current.id||track.cloudId===current.id);
- }
+ const index=tracks.findIndex(track=>track.id===currentId||track.cloudId===currentId);
  if(index<0){say("VYBE could not locate the current song in its queue.");return;}
- if(tracks.length===1){say("Only one track in this queue.");return;}
  const nextIndex=index+step;
  if(nextIndex<0||nextIndex>=tracks.length){
-  if(step>0){audio.pause();el("toggle").textContent="▶";say("End of your playback queue.");return;}
+  if(step>0){audio.pause();el("toggle").textContent="▶";say("End of your playback queue.");}
   return;
  }
  const next=tracks[nextIndex];
  if(!next)return;
- return playTrack(next.id,sourceIds);
+ return playTrack(next.id,ids);
 }
 function advanceAfterSongEnded(){
- if(automaticAdvanceInProgress)return;
+ const endedId=currentId;
+ if(automaticAdvanceInProgress||endedTrackId===endedId)return;
  automaticAdvanceInProgress=true;
- Promise.resolve(moveTrack(1)).catch(error=>{
+ endedTrackId=endedId;
+ const result=moveTrack(1);
+ Promise.resolve(result).catch(error=>{
   console.warn("VYBE automatic next-track failed:",error);
   say("Could not start the next song: "+(error.message||"Please tap Next."));
  }).finally(()=>{
-  window.setTimeout(()=>{automaticAdvanceInProgress=false;},1200);
+  window.setTimeout(()=>{automaticAdvanceInProgress=false;endedTrackId=null;},800);
  });
 }
 function normaliseApiBase(value,label){
