@@ -1241,31 +1241,39 @@ function prefetchNextPlaybackToken(){
 }
 async function playTrack(id,queueIds=null){
  if(Array.isArray(queueIds))playbackQueueIds=queueIds.slice();
- const local=library.find(x=>x.id===id);
- if(local){
-  const blob=local.blob;
-  if(!blob||typeof blob.size!=="number"||blob.size<=0){
-   if(!navigator.onLine){say("This track has no playable offline copy on this device. Reconnect to VYBE Cloud and download it again.");return;}
-   say("The saved audio file is missing or empty. Re-import the original audio file to restore this track.");return;
-  }
+ const local=library.find(track=>track.id===id||track.cloudId===id);
+ const localBlob=local?.blob;
+ const hasLocalAudio=!!(localBlob&&typeof localBlob.size==="number"&&localBlob.size>0);
+ if(local&&hasLocalAudio){
   if(currentURL)URL.revokeObjectURL(currentURL);
-  audio.pause();currentURL=URL.createObjectURL(blob);currentId=id;audio.src=currentURL;audio.load();el("progress").value=0;
+  audio.pause();currentURL=URL.createObjectURL(localBlob);currentId=local.id;audio.src=currentURL;audio.load();el("progress").value=0;
   el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";updateMediaSession(local.name,local.artist||"Local audio");
-  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){el("toggle").textContent="▶";throw new Error("Could not start saved audio: "+(error.message||"check the audio file."));}
+  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}
+  catch(error){el("toggle").textContent="▶";throw new Error("Could not start saved audio: "+(error.message||"check the audio file."));}
   return;
  }
- const remote=remoteTracks.find(x=>x.id===id);
- if(!remote){say("Track not found. Sync the library when online, or import the original audio file.");return;}
- if(!navigator.onLine){say("This track is only in VYBE Cloud. Download it to this device while online to play it offline.");return;}
+ const cloudId=local?.cloudId||id;
+ const remote=remoteTracks.find(track=>track.id===cloudId||track.cloudId===cloudId);
+ if(!remote){
+  const message=local?"This track has no playable offline file and its cloud copy could not be found. Sync the library while online.":"Track not found. Sync the library when online, or import the original audio file.";
+  say(message);throw new Error(message);
+ }
+ if(!navigator.onLine){const message="This track is only in VYBE Cloud. Download it to this device while online to play it offline.";say(message);throw new Error(message);}
  try{
-  const result=await getPlaybackToken(id);
+  const result=await getPlaybackToken(cloudId);
+  if(!result||!result.expires||!result.signature)throw new Error("VYBE Cloud returned an invalid playback token.");
   const base=syncBase();
   if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
-  currentId=id;
-  audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);audio.load();el("progress").value=0;
-  el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";updateMediaSession(remote.name,remote.artist||"Local audio");
-  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){playbackTokenCache.delete(id);el("toggle").textContent="▶";throw new Error("Cloud audio could not start: "+(error.message||"tap Play to retry."));}
- }catch(error){say("Cannot reach VYBE Cloud: "+error.message);throw error;}
+  currentId=local?.id||remote.id;
+  audio.pause();
+  audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(cloudId)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);
+  audio.load();el("progress").value=0;
+  el("nowTitle").textContent=local?.name||remote.name;
+  el("nowArtist").textContent=(local?.artist||remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
+  updateMediaSession(local?.name||remote.name,local?.artist||remote.artist||"Local audio");
+  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}
+  catch(error){playbackTokenCache.delete(cloudId);el("toggle").textContent="▶";throw new Error("Cloud audio could not start: "+(error.message||"tap Play to retry."));}
+ }catch(error){say("Cannot play this track: "+error.message);throw error;}
 }
 function downloadAudioRequest(url,onProgress){
  return new Promise((resolve,reject)=>{
