@@ -1844,8 +1844,28 @@ el("prev").onclick=()=>requestTrackChange(-1);el("next").onclick=()=>requestTrac
  },{passive:true});
 })();
 
-audio.addEventListener("timeupdate",()=>{if(audio.duration)el("progress").value=audio.currentTime/audio.duration*100;});
-el("progress").oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(el("progress").value)/100;};
+let isSeeking=false;
+const seekSlider=el("progress");
+function syncSeekSlider(){
+ if(!isSeeking&&Number.isFinite(audio.duration)&&audio.duration>0){
+  seekSlider.value=String(Math.max(0,Math.min(100,audio.currentTime/audio.duration*100)));
+ }
+}
+function applySeekPosition(){
+ if(!Number.isFinite(audio.duration)||audio.duration<=0)return;
+ const percent=Math.max(0,Math.min(100,Number(seekSlider.value)||0));
+ const target=audio.duration*percent/100;
+ if(Number.isFinite(target))audio.currentTime=Math.max(0,Math.min(audio.duration,target));
+}
+seekSlider.addEventListener("pointerdown",()=>{isSeeking=true;});
+seekSlider.addEventListener("touchstart",()=>{isSeeking=true;},{passive:true});
+seekSlider.addEventListener("input",applySeekPosition);
+seekSlider.addEventListener("change",()=>{applySeekPosition();isSeeking=false;syncSeekSlider();});
+seekSlider.addEventListener("pointerup",()=>{isSeeking=false;syncSeekSlider();});
+seekSlider.addEventListener("pointercancel",()=>{isSeeking=false;syncSeekSlider();});
+seekSlider.addEventListener("blur",()=>{isSeeking=false;syncSeekSlider();});
+audio.addEventListener("timeupdate",syncSeekSlider);
+audio.addEventListener("durationchange",syncSeekSlider);
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
 audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
 audio.addEventListener("playing",()=>{registerVYBEMediaActions();prefetchNextPlaybackToken();});
