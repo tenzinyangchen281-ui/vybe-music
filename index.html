@@ -1194,7 +1194,19 @@ function registerVYBEMediaActions(){
   play:()=>audio.play().catch(()=>{}),
   pause:()=>audio.pause(),
   nexttrack:()=>{moveTrack(1);},
-  previoustrack:()=>{moveTrack(-1);}
+  previoustrack:()=>{moveTrack(-1);},
+  seekto:details=>{
+   const target=Number(details&&details.seekTime);
+   if(Number.isFinite(target)&&Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Math.max(0,Math.min(audio.duration,target));
+  },
+  seekbackward:details=>{
+   const offset=Number(details&&details.seekOffset)||10;
+   if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Math.max(0,audio.currentTime-offset);
+  },
+  seekforward:details=>{
+   const offset=Number(details&&details.seekOffset)||10;
+   if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Math.min(audio.duration,audio.currentTime+offset);
+  }
  };
  try{navigator.mediaSession.setActionHandler("seekbackward",null);}catch(error){}
  try{navigator.mediaSession.setActionHandler("seekforward",null);}catch(error){}
@@ -1864,8 +1876,14 @@ seekSlider.addEventListener("change",()=>{applySeekPosition();isSeeking=false;sy
 seekSlider.addEventListener("pointerup",()=>{isSeeking=false;syncSeekSlider();});
 seekSlider.addEventListener("pointercancel",()=>{isSeeking=false;syncSeekSlider();});
 seekSlider.addEventListener("blur",()=>{isSeeking=false;syncSeekSlider();});
-audio.addEventListener("timeupdate",syncSeekSlider);
-audio.addEventListener("durationchange",syncSeekSlider);
+function syncMediaSessionPosition(){
+ if(!("mediaSession" in navigator)||typeof navigator.mediaSession.setPositionState!=="function")return;
+ if(!Number.isFinite(audio.duration)||audio.duration<=0||!Number.isFinite(audio.currentTime))return;
+ try{navigator.mediaSession.setPositionState({duration:audio.duration,playbackRate:Number.isFinite(audio.playbackRate)&&audio.playbackRate>0?audio.playbackRate:1,position:Math.max(0,Math.min(audio.duration,audio.currentTime))});}
+ catch(error){console.debug("VYBE media position unavailable:",error);}
+}
+audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPosition();});
+audio.addEventListener("durationchange",()=>{syncSeekSlider();syncMediaSessionPosition();});
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
 audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
 audio.addEventListener("playing",()=>{registerVYBEMediaActions();prefetchNextPlaybackToken();});
