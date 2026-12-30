@@ -1464,12 +1464,15 @@ async function advanceAfterSongEnded(){
  if(automaticAdvanceInProgress||endedTrackId===endedId)return;
  automaticAdvanceInProgress=true;endedTrackId=endedId;
  try{
+  // moveTrack/playTrack already awaits audio.play() and updates Media Session
+  // from the audio element's play/playing events. Avoid overriding that state
+  // during iOS's ended-to-next-source handoff.
   await moveTrack(1);
-  if(audio.paused&&"mediaSession"in navigator)navigator.mediaSession.playbackState="paused";
  }catch(error){
   console.error("VYBE automatic next-track failed:",error);
   say("Next song failed to start: "+(error.message||"tap Next to retry."));
   el("toggle").textContent="▶";
+  if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";
  }finally{
   automaticAdvanceInProgress=false;
   window.setTimeout(()=>{if(endedTrackId===endedId)endedTrackId=null;},1000);
