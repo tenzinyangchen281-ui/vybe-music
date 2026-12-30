@@ -1030,7 +1030,7 @@ async function playOpenverseResult(raw,queue=openverseResults){
  el("nowTitle").textContent=raw.title||"Open-licensed track";
  el("nowArtist").textContent=(raw.creator||"Independent artist")+" · Streaming online · "+String(raw.license||"open licence").toUpperCase();updateMediaSession(raw.title||"Open-licensed track",raw.creator||"Independent artist");
  say("Streaming open-licensed music · "+(raw.title||"track"));
- audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("This source could not start playback. Open the source page instead."));
+ try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){el("toggle").textContent="▶";say("This source could not start playback: "+(error.message||"open the source page instead."));}
 }
 async function downloadOpenverseTrack(raw){
  if(!isOpenverseDownloadable(raw)){say("This track is not marked as downloadable by its licence.");return false;}
@@ -1251,7 +1251,7 @@ async function playTrack(id,queueIds=null){
   if(currentURL)URL.revokeObjectURL(currentURL);
   audio.pause();currentURL=URL.createObjectURL(blob);currentId=id;audio.src=currentURL;audio.load();el("progress").value=0;
   el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";updateMediaSession(local.name,local.artist||"Local audio");
-  audio.play().then(()=>{el("toggle").textContent="Ⅱ";}).catch(error=>say("Could not play this saved file: "+(error.message||"tap Play again or re-import the original file.")));
+  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){el("toggle").textContent="▶";throw new Error("Could not start saved audio: "+(error.message||"check the audio file."));}
   return;
  }
  const remote=remoteTracks.find(x=>x.id===id);
@@ -1264,7 +1264,7 @@ async function playTrack(id,queueIds=null){
   currentId=id;
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);audio.load();el("progress").value=0;
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";updateMediaSession(remote.name,remote.artist||"Local audio");
-  audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play again to start this cloud track."));
+  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){playbackTokenCache.delete(id);el("toggle").textContent="▶";throw new Error("Cloud audio could not start: "+(error.message||"tap Play to retry."));}
  }catch(error){say("Cannot reach VYBE Cloud: "+error.message);}
 }
 function downloadAudioRequest(url,onProgress){
@@ -1386,18 +1386,21 @@ function moveTrack(step){
  if(!next)return;
  return playTrack(next.id,ids);
 }
-function advanceAfterSongEnded(){
+async function advanceAfterSongEnded(){
  const endedId=currentId;
  if(automaticAdvanceInProgress||endedTrackId===endedId)return;
- automaticAdvanceInProgress=true;
- endedTrackId=endedId;
- const result=moveTrack(1);
- Promise.resolve(result).catch(error=>{
-  console.warn("VYBE automatic next-track failed:",error);
-  say("Could not start the next song: "+(error.message||"Please tap Next."));
- }).finally(()=>{
-  window.setTimeout(()=>{automaticAdvanceInProgress=false;endedTrackId=null;},800);
- });
+ automaticAdvanceInProgress=true;endedTrackId=endedId;
+ try{
+  await moveTrack(1);
+  if("mediaSession"in navigator&&audio.paused)navigator.mediaSession.playbackState="paused";
+ }catch(error){
+  console.error("VYBE automatic next-track failed:",error);
+  say("Next song failed to start: "+(error.message||"tap Next to retry."));
+  el("toggle").textContent="▶";
+ }finally{
+  automaticAdvanceInProgress=false;
+  window.setTimeout(()=>{if(endedTrackId===endedId)endedTrackId=null;},1000);
+ }
 }
 function normaliseApiBase(value,label){
  const raw=String(value||"").trim().replace(/\/+$/,"");
