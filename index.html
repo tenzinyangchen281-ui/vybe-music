@@ -1197,15 +1197,15 @@ function registerVYBEMediaActions(){
   previoustrack:()=>{moveTrack(-1);},
   seekto:details=>{
    const target=Number(details&&details.seekTime);
-   if(Number.isFinite(target)&&Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Math.max(0,Math.min(audio.duration,target));
+   if(Number.isFinite(target)&&Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,Math.min(audio.duration,target));syncMediaSessionPosition();}
   },
   seekbackward:details=>{
    const offset=Number(details&&details.seekOffset)||10;
-   if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Math.max(0,audio.currentTime-offset);
+   if(Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,audio.currentTime-offset);syncMediaSessionPosition();}
   },
   seekforward:details=>{
    const offset=Number(details&&details.seekOffset)||10;
-   if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=Math.min(audio.duration,audio.currentTime+offset);
+   if(Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.min(audio.duration,audio.currentTime+offset);syncMediaSessionPosition();}
   }
  };
  try{navigator.mediaSession.setActionHandler("seekbackward",null);}catch(error){}
@@ -1883,7 +1883,7 @@ function syncMediaSessionPosition(){
  catch(error){console.debug("VYBE media position unavailable:",error);}
 }
 audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPosition();});
-audio.addEventListener("durationchange",()=>{syncSeekSlider();syncMediaSessionPosition();});
+["loadedmetadata","durationchange","playing","ratechange","seeked","pause"].forEach(eventName=>audio.addEventListener(eventName,()=>syncMediaSessionPosition()));
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
 audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
 audio.addEventListener("playing",()=>{registerVYBEMediaActions();prefetchNextPlaybackToken();});
