@@ -1264,7 +1264,7 @@ async function playTrack(id,queueIds=null){
  const hasLocalAudio=!!(localBlob&&typeof localBlob.size==="number"&&localBlob.size>0);
  if(local&&hasLocalAudio){
   if(currentURL)URL.revokeObjectURL(currentURL);
-  audio.pause();currentURL=URL.createObjectURL(localBlob);currentId=local.id;audio.src=currentURL;audio.load();el("progress").value=0;
+  const previousURL=currentURL;currentURL=URL.createObjectURL(localBlob);currentId=local.id;audio.src=currentURL;el("progress").value=0;if(previousURL)URL.revokeObjectURL(previousURL);
   el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";updateMediaSession(local.name,local.artist||"Local audio");
   try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}
   catch(error){el("toggle").textContent="▶";throw new Error("Could not start saved audio: "+(error.message||"check the audio file."));}
@@ -1283,9 +1283,8 @@ async function playTrack(id,queueIds=null){
   const base=syncBase();
   if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
   currentId=local?.id||remote.id;
-  audio.pause();
   audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(cloudId)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);
-  audio.load();el("progress").value=0;
+  el("progress").value=0;
   el("nowTitle").textContent=local?.name||remote.name;
   el("nowArtist").textContent=(local?.artist||remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
   updateMediaSession(local?.name||remote.name,local?.artist||remote.artist||"Local audio");
