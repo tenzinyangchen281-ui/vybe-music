@@ -234,6 +234,7 @@ let automaticAdvanceInProgress=false;
 let endedTrackId=null;
 const playbackTokenCache=new Map(), playbackTokenRequests=new Map();
 const preparedLocalAudioUrls=new Map();
+const pendingAudioURLsToRevoke=new Set();
 let videoResumeAudio=false, videoModalTrackId=null;
 const VIDEO_LINKS_KEY="vybe-track-video-links";
 let appleResults=[], openverseResults=[], catalogLoading=false, catalogTimer=null, catalogSequence=0;
@@ -1031,7 +1032,7 @@ function renderExplorePage(root){
 }
 function playApplePreview(track){
  if(!track.previewUrl){say("Apple has no preview for this track.");return;}
- if(currentURL){URL.revokeObjectURL(currentURL);currentURL=null;}
+ if(currentURL){pendingAudioURLsToRevoke.add(currentURL);currentURL=null;}
  audio.pause();audio.src=track.previewUrl;audio.load();
  currentId="apple:"+track.trackId;activeCatalogPlayback={provider:"apple"};
  el("progress").value=0;
@@ -1297,7 +1298,8 @@ async function playTrack(id,queueIds=null){
   currentId=local.id;
   audio.src=currentURL;
   el("progress").value=0;
-  if(previousURL&&previousURL!==currentURL)URL.revokeObjectURL(previousURL);
+  // Keep the old Blob alive until iOS confirms the replacement is playing.
+  if(previousURL&&previousURL!==currentURL)pendingAudioURLsToRevoke.add(previousURL);
   el("nowTitle").textContent=local.name;
   el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";
   updateMediaSession(local.name,local.artist||"Local audio");
@@ -1920,7 +1922,7 @@ audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPositi
 registerVYBEMediaActions();
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
 audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
-audio.addEventListener("playing",()=>{registerVYBEMediaActions();prefetchNextPlaybackToken();});
+audio.addEventListener("playing",()=>{registerVYBEMediaActions();for(const url of pendingAudioURLsToRevoke){URL.revokeObjectURL(url);pendingAudioURLsToRevoke.delete(url);}prefetchNextPlaybackToken();});
 audio.addEventListener("pause",()=>{el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
 audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
 audio.addEventListener("ended",advanceAfterSongEnded);
