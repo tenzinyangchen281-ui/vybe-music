@@ -520,11 +520,17 @@ function openDB(){
 }
 function dbRequest(mode,fn,storeName=TRACK_STORE){
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction(storeName,mode);
-  const req=fn(tx.objectStore(storeName));
-  req.onsuccess=()=>resolve(req.result);
-  req.onerror=()=>reject(req.error);
-  tx.onabort=()=>reject(tx.error||new Error("Database transaction failed"));
+  let settled=false;
+  const finish=(handler,value)=>{if(settled)return;settled=true;clearTimeout(timer);handler(value);};
+  const timer=window.setTimeout(()=>finish(reject,new Error("Offline library read timed out. Your saved music has not been deleted. Close other VYBE tabs and reload.")),12000);
+  try{
+   const tx=db.transaction(storeName,mode);
+   const req=fn(tx.objectStore(storeName));
+   req.onsuccess=()=>finish(resolve,req.result);
+   req.onerror=()=>finish(reject,req.error||new Error("Could not read the offline music library."));
+   tx.onabort=()=>finish(reject,tx.error||new Error("Offline library transaction was interrupted."));
+   tx.onerror=()=>finish(reject,tx.error||new Error("Offline library transaction failed."));
+  }catch(error){finish(reject,error);}
  });
 }
 function titleFromFile(name){return name.replace(/\.[^/.]+$/,"").replace(/[_-]+/g," ");}
