@@ -1210,7 +1210,7 @@ function registerVYBEMediaActions(){
   syncMediaSessionPosition();
  };
  const handlers={
-  play:()=>audio.play().catch(error=>console.debug("VYBE system play:",error)),
+  play:()=>{if(audio.paused){audio.play().catch(error=>console.debug("VYBE system play:",error));}else{audio.pause();}},
   pause:()=>audio.pause(),
   nexttrack:()=>{requestTrackChange(1);},
   previoustrack:()=>{requestTrackChange(-1);},
