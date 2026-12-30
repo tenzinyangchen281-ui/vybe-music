@@ -1190,28 +1190,34 @@ async function removeTrack(id){
 // iOS may ignore next/previous handlers registered only at page startup.
 function registerVYBEMediaActions(){
  if(!("mediaSession" in navigator))return;
- const handlers={
-  play:()=>audio.play().catch(()=>{}),
-  pause:()=>audio.pause(),
-  nexttrack:()=>{moveTrack(1);},
-  previoustrack:()=>{moveTrack(-1);},
-  seekto:details=>{
-   const target=Number(details&&details.seekTime);
-   if(Number.isFinite(target)&&Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,Math.min(audio.duration,target));syncMediaSessionPosition();}
-  },
-  seekbackward:details=>{
-   const offset=Number(details&&details.seekOffset)||10;
-   if(Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,audio.currentTime-offset);syncMediaSessionPosition();}
-  },
-  seekforward:details=>{
-   const offset=Number(details&&details.seekOffset)||10;
-   if(Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.min(audio.duration,audio.currentTime+offset);syncMediaSessionPosition();}
-  }
+ const seekTo=details=>{
+  const duration=audio.duration;
+  const target=Number(details&&details.seekTime);
+  if(!Number.isFinite(target)||!Number.isFinite(duration)||duration<=0)return;
+  const clamped=Math.max(0,Math.min(duration,target));
+  try{
+   if(details&&details.fastSeek&&typeof audio.fastSeek==="function")audio.fastSeek(clamped);
+   else audio.currentTime=clamped;
+  }catch(error){console.debug("VYBE system seek failed:",error);}
+  syncMediaSessionPosition();
  };
- try{navigator.mediaSession.setActionHandler("seekbackward",null);}catch(error){}
- try{navigator.mediaSession.setActionHandler("seekforward",null);}catch(error){}
- for(const [action,handler] of Object.entries(handlers)){
-  try{navigator.mediaSession.setActionHandler(action,handler);}
+ const seekBy=direction=>details=>{
+  const duration=audio.duration;
+  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(audio.currentTime))return;
+  const offset=Number(details&&details.seekOffset)||10;
+  seekTo({seekTime:audio.currentTime+(direction*offset)});
+ };
+ const handlers={
+  play:()=>audio.play().catch(error=>console.debug("VYBE system play:",error)),
+  pause:()=>audio.pause(),
+  nexttrack:()=>{requestTrackChange(1);},
+  previoustrack:()=>{requestTrackChange(-1);},
+  seekto:seekTo,
+  seekbackward:seekBy(-1),
+  seekforward:seekBy(1)
+ };
+ for(const action of ["play","pause","nexttrack","previoustrack","seekto","seekbackward","seekforward"]){
+  try{navigator.mediaSession.setActionHandler(action,handlers[action]);}
   catch(error){console.debug("VYBE media action unavailable:",action,error);}
  }
  try{navigator.mediaSession.playbackState=audio.paused?"paused":"playing";}catch(error){}
@@ -1225,6 +1231,9 @@ function updateMediaSession(title,artist){
    album:"VYBE",
    artwork:[]
   });
+  // Install controls before playback starts. iOS may snapshot the available
+  // actions when the media item first becomes active.
+  registerVYBEMediaActions();
  }catch(error){console.debug("VYBE Media Session metadata:",error);}
 }
 if("mediaSession" in navigator){
@@ -1883,7 +1892,9 @@ function syncMediaSessionPosition(){
  catch(error){console.debug("VYBE media position unavailable:",error);}
 }
 audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPosition();});
-["loadedmetadata","durationchange","playing","ratechange","seeked","pause"].forEach(eventName=>audio.addEventListener(eventName,()=>syncMediaSessionPosition()));
+["loadedmetadata","durationchange","play","playing","ratechange","seeking","seeked","pause"].forEach(eventName=>audio.addEventListener(eventName,()=>syncMediaSessionPosition()));
+// Register once at startup as well as when metadata is refreshed for each track.
+registerVYBEMediaActions();
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
 audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
 audio.addEventListener("playing",()=>{registerVYBEMediaActions();prefetchNextPlaybackToken();});
