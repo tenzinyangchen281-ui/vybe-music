@@ -245,7 +245,7 @@ const REMOTE_FAV_KEY="vybe-remote-favourites";
 function remoteFavourites(){try{return new Set(JSON.parse(localStorage.getItem(REMOTE_FAV_KEY)||"[]"));}catch{return new Set();}}
 function saveRemoteFavourites(set){localStorage.setItem(REMOTE_FAV_KEY,JSON.stringify([...set]));}
 let audio=document.getElementById("audio");
-const standbyAudio=new Audio();
+let standbyAudio=new Audio();
 standbyAudio.preload="auto";
 standbyAudio.playsInline=true;
 let standbyTrackId=null;
