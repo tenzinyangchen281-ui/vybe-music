@@ -230,6 +230,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
 let db, library=[], remoteTracks=[], playlists=[], playlistRecords=[], currentId=null, currentURL=null, view="Home", currentPlaylistId=null, playbackQueueIds=[];
 let playNextIds=[], queuedTrackIds=[], activeActionTrack=null, activeActionPlaylist=null;
+let automaticAdvanceInProgress=false;
 const playbackTokenCache=new Map(), playbackTokenRequests=new Map();
 let videoResumeAudio=false, videoModalTrackId=null;
 const VIDEO_LINKS_KEY="vybe-track-video-links";
@@ -1352,26 +1353,44 @@ function moveTrack(step){
   const index=queue.findIndex(track=>"openverse:"+track.id===currentId);
   const next=queue[index+step];
   if(!next){activeCatalogPlayback=null;audio.pause();el("toggle").textContent="▶";say("End of open-licensed search results.");return;}
-  playOpenverseResult(next,queue);return;
+  return playOpenverseResult(next,queue);
  }
  const available=allTracks();
  if(step>0){
   const nextId=playNextIds.length?playNextIds.shift():queuedTrackIds.length?queuedTrackIds.shift():null;
   if(nextId){
-   const queued=available.find(track=>track.id===nextId);
+   const queued=available.find(track=>track.id===nextId||track.cloudId===nextId);
    if(queued)return playTrack(queued.id,playbackQueueIds);
   }
  }
- let tracks=playbackQueueIds.length
-  ?playbackQueueIds.map(key=>available.find(track=>track.id===key||track.cloudId===key)).filter(Boolean)
-  :queueTracksForCurrentView();
- if(!tracks.length)return;
- if(tracks.length===1){say("Only one track in this queue.");return;}
+ const sourceIds=playbackQueueIds.length?playbackQueueIds:queueTracksForCurrentView().map(track=>track.id);
+ const tracks=sourceIds.map(key=>available.find(track=>track.id===key||track.cloudId===key)).filter(Boolean);
+ if(!tracks.length){say("There are no tracks available in this playback queue.");return;}
  let index=tracks.findIndex(track=>track.id===currentId||track.cloudId===currentId);
- if(index<0)index=step>0?-1:0;
- const next=tracks[(index+step+tracks.length)%tracks.length];
+ if(index<0){
+  const current=available.find(track=>track.id===currentId||track.cloudId===currentId);
+  if(current)index=tracks.findIndex(track=>track.id===current.id||track.cloudId===current.id);
+ }
+ if(index<0){say("VYBE could not locate the current song in its queue.");return;}
+ if(tracks.length===1){say("Only one track in this queue.");return;}
+ const nextIndex=index+step;
+ if(nextIndex<0||nextIndex>=tracks.length){
+  if(step>0){audio.pause();el("toggle").textContent="▶";say("End of your playback queue.");return;}
+  return;
+ }
+ const next=tracks[nextIndex];
  if(!next)return;
- return playTrack(next.id);
+ return playTrack(next.id,sourceIds);
+}
+function advanceAfterSongEnded(){
+ if(automaticAdvanceInProgress)return;
+ automaticAdvanceInProgress=true;
+ Promise.resolve(moveTrack(1)).catch(error=>{
+  console.warn("VYBE automatic next-track failed:",error);
+  say("Could not start the next song: "+(error.message||"Please tap Next."));
+ }).finally(()=>{
+  window.setTimeout(()=>{automaticAdvanceInProgress=false;},1200);
+ });
 }
 function normaliseApiBase(value,label){
  const raw=String(value||"").trim().replace(/\/+$/,"");
@@ -1782,7 +1801,7 @@ audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoMod
 audio.addEventListener("playing",()=>{registerVYBEMediaActions();prefetchNextPlaybackToken();});
 audio.addEventListener("pause",()=>{el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
 audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
-audio.addEventListener("ended",()=>moveTrack(1));
+audio.addEventListener("ended",advanceAfterSongEnded);
 (async()=>{try{db=await openDB();await refresh();audio.volume=.8;await restoreSync();if("serviceWorker"in navigator){
  const isLocalRoot=["localhost","127.0.0.1"].includes(location.hostname)&&location.pathname==="/";
  if(isLocalRoot){
