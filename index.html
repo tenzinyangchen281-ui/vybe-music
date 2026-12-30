@@ -1207,7 +1207,8 @@ function registerVYBEMediaActions(){
    if(details&&details.fastSeek&&typeof audio.fastSeek==="function")audio.fastSeek(clamped);
    else audio.currentTime=clamped;
   }catch(error){console.debug("VYBE system seek failed:",error);}
-  syncMediaSessionPosition();
+  // Do not publish the old currentTime immediately after assigning a seek target.
+  // iOS can interpret that stale position as a request to snap the Lock Screen scrubber back.
  };
  const handlers={
   play:()=>{if(audio.paused){audio.play().catch(error=>console.debug("VYBE system play:",error));}else{audio.pause();}},
