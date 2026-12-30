@@ -233,6 +233,7 @@ let playNextIds=[], queuedTrackIds=[], activeActionTrack=null, activeActionPlayl
 let automaticAdvanceInProgress=false;
 let endedTrackId=null;
 const playbackTokenCache=new Map(), playbackTokenRequests=new Map();
+const preparedLocalAudioUrls=new Map();
 let videoResumeAudio=false, videoModalTrackId=null;
 const VIDEO_LINKS_KEY="vybe-track-video-links";
 let appleResults=[], openverseResults=[], catalogLoading=false, catalogTimer=null, catalogSequence=0;
@@ -1267,7 +1268,18 @@ function nextTrackForPrefetch(){
 }
 function prefetchNextPlaybackToken(){
  const next=nextTrackForPrefetch();
- if(!next||library.some(track=>track.id===next.id&&track.blob&&track.blob.size>0))return;
+ if(!next)return;
+ // Prepare the next offline Blob URL while the current song is still playing.
+ // This keeps the end-of-track handoff synchronous and avoids doing storage work
+ // at the exact moment iOS is transitioning the background media session.
+ const local=library.find(track=>(track.id===next.id||track.cloudId===next.id)&&track.blob&&track.blob.size>0);
+ if(local){
+  if(!preparedLocalAudioUrls.has(local.id)){
+   try{preparedLocalAudioUrls.set(local.id,URL.createObjectURL(local.blob));}
+   catch(error){console.debug("VYBE local next-track preparation:",error);}
+  }
+  return;
+ }
  const id=next.id;
  if(!remoteTracks.some(track=>track.id===id))return;
  getPlaybackToken(id).catch(error=>console.debug("VYBE next-track preparation:",error.message));
@@ -1278,11 +1290,25 @@ async function playTrack(id,queueIds=null){
  const localBlob=local?.blob;
  const hasLocalAudio=!!(localBlob&&typeof localBlob.size==="number"&&localBlob.size>0);
  if(local&&hasLocalAudio){
-  if(currentURL)URL.revokeObjectURL(currentURL);
-  const previousURL=currentURL;currentURL=URL.createObjectURL(localBlob);currentId=local.id;audio.src=currentURL;el("progress").value=0;if(previousURL)URL.revokeObjectURL(previousURL);
-  el("nowTitle").textContent=local.name;el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";updateMediaSession(local.name,local.artist||"Local audio");
-  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}
-  catch(error){el("toggle").textContent="▶";throw new Error("Could not start saved audio: "+(error.message||"check the audio file."));}
+  const previousURL=currentURL;
+  const preparedURL=preparedLocalAudioUrls.get(local.id);
+  currentURL=preparedURL||URL.createObjectURL(localBlob);
+  preparedLocalAudioUrls.delete(local.id);
+  currentId=local.id;
+  audio.src=currentURL;
+  el("progress").value=0;
+  if(previousURL&&previousURL!==currentURL)URL.revokeObjectURL(previousURL);
+  el("nowTitle").textContent=local.name;
+  el("nowArtist").textContent=(local.artist||"Local audio")+" · Saved on this device";
+  updateMediaSession(local.name,local.artist||"Local audio");
+  try{
+   await audio.play();
+   el("toggle").textContent="Ⅱ";
+   if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";
+  }catch(error){
+   el("toggle").textContent="▶";
+   throw new Error("Could not start saved audio: "+(error.message||"check the audio file."));
+  }
   return;
  }
  const cloudId=local?.cloudId||id;
