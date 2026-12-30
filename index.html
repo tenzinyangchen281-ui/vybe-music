@@ -495,15 +495,27 @@ function setOperationProgress(label,percent=0,visible=true){
 }
 function openDB(){
  return new Promise((resolve,reject)=>{
-  const req=indexedDB.open(DB_NAME,DB_VERSION);
+  if(!("indexedDB" in window)){reject(new Error("This browser does not support local music storage."));return;}
+  let settled=false;
+  const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);fn(value);};
+  const timer=window.setTimeout(()=>{
+   finish(reject,new Error("VYBE's offline library database is taking too long to open. Close other VYBE tabs, then reload this page."));
+  },12000);
+  let req;
+  try{req=indexedDB.open(DB_NAME,DB_VERSION);}
+  catch(error){finish(reject,error);return;}
   req.onupgradeneeded=()=>{
    const d=req.result;
    if(!d.objectStoreNames.contains(TRACK_STORE))d.createObjectStore(TRACK_STORE,{keyPath:"id"});
    if(!d.objectStoreNames.contains(PLAYLIST_STORE))d.createObjectStore(PLAYLIST_STORE,{keyPath:"id"});
   };
-  req.onsuccess=()=>resolve(req.result);
-  req.onerror=()=>reject(req.error);
-  req.onblocked=()=>reject(new Error("Close other VYBE tabs to finish the library update."));
+  req.onsuccess=()=>{
+   const connection=req.result;
+   connection.onversionchange=()=>connection.close();
+   finish(resolve,connection);
+  };
+  req.onerror=()=>finish(reject,req.error||new Error("Could not open VYBE's offline music database."));
+  req.onblocked=()=>finish(reject,new Error("VYBE's library update is blocked by another open tab. Close other VYBE tabs and reload."));
  });
 }
 function dbRequest(mode,fn,storeName=TRACK_STORE){
