@@ -1265,7 +1265,7 @@ async function playTrack(id,queueIds=null){
   audio.pause();audio.src=base+"/api/vybe/tracks/"+encodeURIComponent(id)+"/audio?exp="+encodeURIComponent(result.expires)+"&sig="+encodeURIComponent(result.signature);audio.load();el("progress").value=0;
   el("nowTitle").textContent=remote.name;el("nowArtist").textContent=(remote.artist||"Local audio")+" · Streaming from VYBE Cloud";updateMediaSession(remote.name,remote.artist||"Local audio");
   try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){playbackTokenCache.delete(id);el("toggle").textContent="▶";throw new Error("Cloud audio could not start: "+(error.message||"tap Play to retry."));}
- }catch(error){say("Cannot reach VYBE Cloud: "+error.message);}
+ }catch(error){say("Cannot reach VYBE Cloud: "+error.message);throw error;}
 }
 function downloadAudioRequest(url,onProgress){
  return new Promise((resolve,reject)=>{
@@ -1353,6 +1353,8 @@ function getActiveQueue(){
  return {ids:tracks.map(track=>track.id),tracks};
 }
 function moveTrack(step){
+ if(!Number.isFinite(step)||step===0)return;
+
  if(activeCatalogPlayback?.provider==="apple"){
   activeCatalogPlayback=null;audio.pause();el("toggle").textContent="▶";
   say("Apple preview ended. Open the Apple Music page for the full track.");
@@ -1373,10 +1375,15 @@ function moveTrack(step){
    if(queued)return playTrack(queued.id,playbackQueueIds);
   }
  }
- const {ids,tracks}=getActiveQueue();
+ let {ids,tracks}=getActiveQueue();
  if(!tracks.length){say("There are no tracks available in this playback queue.");return;}
- const index=tracks.findIndex(track=>track.id===currentId||track.cloudId===currentId);
- if(index<0){say("VYBE could not locate the current song in its queue.");return;}
+ let index=tracks.findIndex(track=>track.id===currentId||track.cloudId===currentId);
+ if(index<0){
+  const fallback=allTracks();
+  const current=fallback.find(track=>track.id===currentId||track.cloudId===currentId);
+  if(current){tracks=fallback;ids=fallback.map(track=>track.id);index=tracks.findIndex(track=>track.id===current.id);playbackQueueIds=ids.slice();}
+ }
+ if(index<0){say("VYBE could not locate the current song in its playback queue. Play a song from the list to rebuild the queue.");return;}
  const nextIndex=index+step;
  if(nextIndex<0||nextIndex>=tracks.length){
   if(step>0){audio.pause();el("toggle").textContent="▶";say("End of your playback queue.");}
@@ -1392,7 +1399,7 @@ async function advanceAfterSongEnded(){
  automaticAdvanceInProgress=true;endedTrackId=endedId;
  try{
   await moveTrack(1);
-  if("mediaSession"in navigator&&audio.paused)navigator.mediaSession.playbackState="paused";
+  if(audio.paused&&"mediaSession"in navigator)navigator.mediaSession.playbackState="paused";
  }catch(error){
   console.error("VYBE automatic next-track failed:",error);
   say("Next song failed to start: "+(error.message||"tap Next to retry."));
