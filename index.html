@@ -1211,7 +1211,7 @@ function registerVYBEMediaActions(){
   // iOS can interpret that stale position as a request to snap the Lock Screen scrubber back.
  };
  const handlers={
-  play:()=>{if(audio.paused){audio.play().catch(error=>console.debug("VYBE system play:",error));}else{audio.pause();}},
+  play:()=>{if(audio.paused){audio.play().catch(error=>console.debug("VYBE system play:",error));}},
   pause:()=>audio.pause(),
   nexttrack:()=>{requestTrackChange(1);},
   previoustrack:()=>{requestTrackChange(-1);},
