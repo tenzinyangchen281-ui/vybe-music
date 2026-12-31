@@ -224,7 +224,7 @@ body.explore-mode #status{display:none!important}.search{width:min(440px,70%);mi
   <p class="music-video-note">Music video plays online through YouTube's official player. Your downloaded VYBE copy remains audio-only for offline listening.</p>
  </section>
 </div>
-<audio id="audio" preload="auto" playsinline></audio>
+<audio id="audio" controls preload="auto" playsinline aria-label="VYBE audio playback"></audio>
 <script>
 "use strict";
 const DB_NAME="VYBE_MUSIC_DB", TRACK_STORE="tracks", PLAYLIST_STORE="playlists", DB_VERSION=2;
