@@ -1861,7 +1861,13 @@ document.addEventListener("keydown",event=>{
  if(event.key==="Escape"&&!el("trackActionBackdrop").hidden)closeTrackMenu();
  if(event.key==="Escape"&&!el("musicVideoBackdrop").hidden)closeMusicVideo();
 });
-el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>{});else{audio.pause();el("toggle").textContent="▶";}};
+function syncVYBEPlaybackUI(){
+ const playing=!!audio.src&&!audio.paused&&!audio.ended;
+ el("toggle").textContent=playing?"Ⅱ":"▶";
+ el("toggle").setAttribute("aria-label",playing?"Pause":"Play");
+ if("mediaSession"in navigator){try{navigator.mediaSession.playbackState=playing?"playing":"paused";}catch(error){}}
+}
+el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused||audio.ended){audio.play().catch(error=>console.debug("VYBE play failed:",error));}else{audio.pause();}syncVYBEPlaybackUI();};
 async function requestTrackChange(step){
  try{
   await moveTrack(step);
@@ -1921,9 +1927,11 @@ audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPositi
 // Register once at startup as well as when metadata is refreshed for each track.
 registerVYBEMediaActions();
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
-audio.addEventListener("play",()=>{registerVYBEMediaActions();el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
-audio.addEventListener("playing",()=>{registerVYBEMediaActions();for(const url of pendingAudioURLsToRevoke){URL.revokeObjectURL(url);pendingAudioURLsToRevoke.delete(url);}prefetchNextPlaybackToken();});
-audio.addEventListener("pause",()=>{registerVYBEMediaActions();el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
+audio.addEventListener("play",()=>{registerVYBEMediaActions();syncVYBEPlaybackUI();updateVideoModeButton();});
+audio.addEventListener("playing",()=>{registerVYBEMediaActions();syncVYBEPlaybackUI();for(const url of pendingAudioURLsToRevoke){URL.revokeObjectURL(url);pendingAudioURLsToRevoke.delete(url);}prefetchNextPlaybackToken();});
+audio.addEventListener("pause",()=>{registerVYBEMediaActions();syncVYBEPlaybackUI();});
+audio.addEventListener("ended",syncVYBEPlaybackUI);
+audio.addEventListener("emptied",syncVYBEPlaybackUI);
 // iOS can suspend a Home Screen PWA and drop its remote-command handlers.
 // Reinstall the handlers when the app returns to the foreground.
 function restoreVYBEMediaSession(){if(audio.src)registerVYBEMediaActions();}
