@@ -67,7 +67,7 @@ if (existsSync(swPath)) {
     const assets = [...shellMatch[1].matchAll(/["']([^"']+)["']/g)].map(match => match[1]);
     for (const asset of assets) {
       const path = resolve(root, asset);
-      if (!path.startsWith(root + "/") || !existsSync(path)) fail("service worker asset missing: " + asset);
+      if (!isWithinRoot(path) || !existsSync(path)) fail("service worker asset missing: " + asset);
     }
     if (!process.exitCode) pass("service-worker app-shell assets resolve");
   } else fail("could not find service-worker APP_SHELL");
