@@ -19,5 +19,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test playback Media Session contracts
+        run: node --test tests/*.test.mjs
       - name: Validate VYBE files
         run: node scripts/validate.mjs
