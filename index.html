@@ -666,7 +666,7 @@ function closeMusicVideo(){
  el("musicVideoBackdrop").hidden=true;
  videoModalTrackId=null;
  if(videoResumeAudio&&audio.src){
-  audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play to resume the audio-only track."));
+  audio.play().then(()=>syncVYBEPlaybackUI()).catch(()=>say("Tap play to resume the audio-only track."));
  }
  videoResumeAudio=false;
 }
@@ -1039,7 +1039,7 @@ function playApplePreview(track){
  el("nowTitle").textContent=track.trackName||"Apple Music preview";
  el("nowArtist").textContent=(track.artistName||"Artist")+" · 30-second preview";updateMediaSession(track.trackName||"Apple Music preview",track.artistName||"Artist");
  say("30-second promotional preview · Provided courtesy of iTunes. Open the Apple Music badge for the full track.");
- audio.play().then(()=>el("toggle").textContent="Ⅱ").catch(()=>say("Tap play to start the preview."));
+ audio.play().then(()=>syncVYBEPlaybackUI()).catch(()=>say("Tap play to start the preview."));
 }
 async function playOpenverseResult(raw,queue=openverseResults){
  if(!raw.url){say("This result has no playable stream.");return;}
@@ -1050,7 +1050,7 @@ async function playOpenverseResult(raw,queue=openverseResults){
  el("nowTitle").textContent=raw.title||"Open-licensed track";
  el("nowArtist").textContent=(raw.creator||"Independent artist")+" · Streaming online · "+String(raw.license||"open licence").toUpperCase();updateMediaSession(raw.title||"Open-licensed track",raw.creator||"Independent artist");
  say("Streaming open-licensed music · "+(raw.title||"track"));
- try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}catch(error){el("toggle").textContent="▶";say("This source could not start playback: "+(error.message||"open the source page instead."));}
+ try{await audio.play();syncVYBEPlaybackUI();}catch(error){syncVYBEPlaybackUI();say("This source could not start playback: "+(error.message||"open the source page instead."));}
 }
 async function downloadOpenverseTrack(raw){
  if(!isOpenverseDownloadable(raw)){say("This track is not marked as downloadable by its licence.");return false;}
@@ -1331,8 +1331,8 @@ async function playTrack(id,queueIds=null){
   el("nowTitle").textContent=local?.name||remote.name;
   el("nowArtist").textContent=(local?.artist||remote.artist||"Local audio")+" · Streaming from VYBE Cloud";
   updateMediaSession(local?.name||remote.name,local?.artist||remote.artist||"Local audio");
-  try{await audio.play();el("toggle").textContent="Ⅱ";if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";}
-  catch(error){playbackTokenCache.delete(cloudId);el("toggle").textContent="▶";throw new Error("Cloud audio could not start: "+(error.message||"tap Play to retry."));}
+  try{await audio.play();syncVYBEPlaybackUI();}
+  catch(error){playbackTokenCache.delete(cloudId);syncVYBEPlaybackUI();throw new Error("Cloud audio could not start: "+(error.message||"tap Play to retry."));}
  }catch(error){say("Cannot play this track: "+error.message);throw error;}
 }
 function downloadAudioRequest(url,onProgress){
