@@ -78,7 +78,8 @@ test("openDB creates both stores and closes connections on versionchange", async
     DB_VERSION: 2,
     TRACK_STORE: "tracks",
     PLAYLIST_STORE: "playlists",
-    indexedDB
+    indexedDB,
+    window: { setTimeout, clearTimeout, indexedDB }
   });
 
   const pending = openDB();
@@ -101,7 +102,8 @@ test("openDB closes a connection that arrives after a blocked open was rejected"
     DB_VERSION: 2,
     TRACK_STORE: "tracks",
     PLAYLIST_STORE: "playlists",
-    indexedDB
+    indexedDB,
+    window: { setTimeout, clearTimeout, indexedDB }
   });
 
   const pending = openDB();
