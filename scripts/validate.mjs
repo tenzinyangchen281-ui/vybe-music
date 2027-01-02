@@ -1,8 +1,9 @@
 import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 import vm from "node:vm";
 
 const root = process.cwd();
+const isWithinRoot = path => path === root || path.startsWith(root + sep);
 const fail = message => { console.error("FAIL:", message); process.exitCode = 1; };
 const pass = message => console.log("PASS:", message);
 
@@ -43,7 +44,7 @@ else pass(`all el() references resolve (${new Set(refs).size} unique IDs)`);
 if (manifest?.icons) {
   for (const icon of manifest.icons) {
     const path = resolve(root, icon.src || "");
-    if (!icon.src || !path.startsWith(root + "/") || !existsSync(path)) {
+    if (!icon.src || !isWithinRoot(path) || !existsSync(path)) {
       fail("manifest icon is missing or outside repository: " + (icon.src || "(empty)"));
     }
   }
