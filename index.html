@@ -1213,7 +1213,8 @@ function registerVYBEMediaActions(){
      if(attempt&&typeof attempt.catch==="function")attempt.catch(error=>console.debug("VYBE system play:",error));
     }catch(error){console.debug("VYBE system play:",error);}
    }
-   syncVYBEPlaybackUI();
+   // The audio element may still report paused until play() settles.
+   // The play/playing events below update Media Session when playback really starts.
   },
   pause:()=>{audio.pause();syncVYBEPlaybackUI();},
   // Dispatch track changes immediately; async loading continues internally.
