@@ -1204,10 +1204,10 @@ function registerVYBEMediaActions(){
   syncMediaSessionPosition();
  };
  const handlers={
-  play:()=>audio.play().catch(error=>console.debug("VYBE system play:",error)),
-  pause:()=>audio.pause(),
-  nexttrack:()=>{requestTrackChange(1);},
-  previoustrack:()=>{requestTrackChange(-1);},
+  play:async()=>{try{if(audio.paused||audio.ended)await audio.play();}catch(error){console.debug("VYBE system play:",error);}finally{syncVYBEPlaybackUI();}},
+  pause:()=>{audio.pause();syncVYBEPlaybackUI();},
+  nexttrack:async()=>{await requestTrackChange(1);syncVYBEPlaybackUI();},
+  previoustrack:async()=>{await requestTrackChange(-1);syncVYBEPlaybackUI();},
   // Keep seekto for timeline scrubbing, but omit seekbackward/seekforward:
   // iOS replaces track-skip buttons with 10-second controls when those exist.
   seekto:seekTo
@@ -1868,7 +1868,10 @@ function syncVYBEPlaybackUI(){
  const playing=!!audio.src&&!audio.paused&&!audio.ended;
  el("toggle").textContent=playing?"Ⅱ":"▶";
  el("toggle").setAttribute("aria-label",playing?"Pause":"Play");
- if("mediaSession"in navigator){try{navigator.mediaSession.playbackState=playing?"playing":"paused";}catch(error){}}
+ if("mediaSession"in navigator){
+  try{navigator.mediaSession.playbackState=playing?"playing":"paused";}catch(error){}
+ }
+ return playing;
 }
 el("toggle").onclick=()=>{if(!audio.src)return;if(audio.paused||audio.ended){audio.play().catch(error=>console.debug("VYBE play failed:",error));}else{audio.pause();}syncVYBEPlaybackUI();};
 async function requestTrackChange(step){
@@ -1930,11 +1933,11 @@ audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPositi
 // Register once at startup as well as when metadata is refreshed for each track.
 registerVYBEMediaActions();
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
-audio.addEventListener("play",()=>{registerVYBEMediaActions();syncVYBEPlaybackUI();updateVideoModeButton();});
-audio.addEventListener("playing",()=>{registerVYBEMediaActions();syncVYBEPlaybackUI();for(const url of pendingAudioURLsToRevoke){URL.revokeObjectURL(url);pendingAudioURLsToRevoke.delete(url);}prefetchNextPlaybackToken();});
-audio.addEventListener("pause",()=>{registerVYBEMediaActions();syncVYBEPlaybackUI();});
-audio.addEventListener("ended",syncVYBEPlaybackUI);
-audio.addEventListener("emptied",syncVYBEPlaybackUI);
+audio.addEventListener("play",()=>{syncVYBEPlaybackUI();registerVYBEMediaActions();updateVideoModeButton();});
+audio.addEventListener("playing",()=>{syncVYBEPlaybackUI();registerVYBEMediaActions();for(const url of pendingAudioURLsToRevoke){URL.revokeObjectURL(url);pendingAudioURLsToRevoke.delete(url);}prefetchNextPlaybackToken();});
+audio.addEventListener("pause",()=>{syncVYBEPlaybackUI();registerVYBEMediaActions();});
+audio.addEventListener("ended",()=>syncVYBEPlaybackUI());
+audio.addEventListener("emptied",()=>syncVYBEPlaybackUI());
 // iOS can suspend a Home Screen PWA and drop its remote-command handlers.
 // Reinstall the handlers when the app returns to the foreground.
 function restoreVYBEMediaSession(){if(audio.src){registerVYBEMediaActions();syncVYBEPlaybackUI();}}
@@ -1949,7 +1952,7 @@ audio.addEventListener("ended",advanceAfterSongEnded);
   say("VYBE is a separate app. Open its hosted address; ULTRON owns this local server.");
  }else{
   const appScope=new URL(".",location.href).pathname;
-  navigator.serviceWorker.register("./sw.js?v=33",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
+  navigator.serviceWorker.register("./sw.js?v=36",{scope:appScope,updateViaCache:"none"}).then(registration=>{registration.update().catch(()=>{});say("VYBE is ready. Your music library stays on this device.");}).catch(err=>{console.warn("Service worker:",err);say("VYBE is ready. Install support will be available when hosted over HTTPS.");});
  }
 }}catch(err){console.error(err);el("count").textContent="Storage unavailable";say("This browser could not open local music storage.");}})();
 </script>
