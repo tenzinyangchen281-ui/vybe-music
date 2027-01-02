@@ -1216,7 +1216,10 @@ function registerVYBEMediaActions(){
   try{navigator.mediaSession.setActionHandler(action,handlers[action]);}
   catch(error){console.debug("VYBE media action unavailable:",action,error);}
  }
- try{navigator.mediaSession.playbackState=audio.paused?"paused":"playing";}catch(error){}
+ // Do not infer playback state while installing handlers: iOS can call this
+ // during the source-change handoff, before the new audio element emits
+ // "playing". syncVYBEPlaybackUI() is the single source of truth and updates
+ // Media Session from the actual audio element state.
 }
 function updateMediaSession(title,artist){
  if(!("mediaSession" in navigator))return;
