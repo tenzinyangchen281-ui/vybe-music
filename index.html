@@ -514,6 +514,9 @@ function openDB(){
   req.onsuccess=()=>{
    const connection=req.result;
    connection.onversionchange=()=>connection.close();
+   // An open request can succeed after onblocked or the timeout has already
+   // rejected the caller. Close that late connection instead of leaking it.
+   if(settled){connection.close();return;}
    finish(resolve,connection);
   };
   req.onerror=()=>finish(reject,req.error||new Error("Could not open VYBE's offline music database."));
@@ -522,18 +525,26 @@ function openDB(){
 }
 function dbRequest(mode,fn,storeName=TRACK_STORE){
  return new Promise((resolve,reject)=>{
-  let settled=false;
+  let settled=false,tx=null,requestResult;
   const finish=(handler,value)=>{if(settled)return;settled=true;clearTimeout(timer);handler(value);};
-  const timer=window.setTimeout(()=>finish(reject,new Error("Offline library read timed out. Your saved music has not been deleted. Close other VYBE tabs and reload.")),12000);
+  const timer=window.setTimeout(()=>{
+   finish(reject,new Error("Offline library transaction timed out. Your saved music has not been deleted. Close other VYBE tabs and reload."));
+   // A timed-out write must not continue running invisibly in the background.
+   try{if(tx)tx.abort();}catch{}
+  },12000);
   try{
-   const tx=db.transaction(storeName,mode);
+   tx=db.transaction(storeName,mode);
    const req=fn(tx.objectStore(storeName));
-   req.onsuccess=()=>finish(resolve,req.result);
-   req.onerror=()=>finish(reject,req.error||new Error("Could not read the offline music library."));
+   req.onsuccess=()=>{requestResult=req.result;};
+   req.onerror=()=>finish(reject,req.error||new Error("Could not read or save the offline music library."));
+   // A request may succeed and its transaction may still abort afterward
+   // (for example, because the browser runs out of storage). Resolve only
+   // after IndexedDB confirms that the complete transaction committed.
+   tx.oncomplete=()=>finish(resolve,requestResult);
    tx.onabort=()=>finish(reject,tx.error||new Error("Offline library transaction was interrupted."));
    tx.onerror=()=>finish(reject,tx.error||new Error("Offline library transaction failed."));
   }catch(error){finish(reject,error);}
- });
+ }); 
 }
 function titleFromFile(name){return name.replace(/\.[^/.]+$/,"").replace(/[_-]+/g," ");}
 async function refresh(){
