@@ -1921,9 +1921,14 @@ audio.addEventListener("timeupdate",()=>{syncSeekSlider();syncMediaSessionPositi
 // Register once at startup as well as when metadata is refreshed for each track.
 registerVYBEMediaActions();
 el("volume").oninput=()=>audio.volume=Number(el("volume").value);
-audio.addEventListener("play",()=>{el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
+audio.addEventListener("play",()=>{registerVYBEMediaActions();el("toggle").textContent="Ⅱ";updateVideoModeButton();if("mediaSession"in navigator)navigator.mediaSession.playbackState="playing";});
 audio.addEventListener("playing",()=>{registerVYBEMediaActions();for(const url of pendingAudioURLsToRevoke){URL.revokeObjectURL(url);pendingAudioURLsToRevoke.delete(url);}prefetchNextPlaybackToken();});
-audio.addEventListener("pause",()=>{el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
+audio.addEventListener("pause",()=>{registerVYBEMediaActions();el("toggle").textContent="▶";if("mediaSession"in navigator)navigator.mediaSession.playbackState="paused";});
+// iOS can suspend a Home Screen PWA and drop its remote-command handlers.
+// Reinstall the handlers when the app returns to the foreground.
+function restoreVYBEMediaSession(){if(audio.src)registerVYBEMediaActions();}
+window.addEventListener("pageshow",restoreVYBEMediaSession);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)restoreVYBEMediaSession();});
 audio.addEventListener("error",()=>{say("This track could not be played. Try downloading it again or importing a supported audio file.");el("toggle").textContent="▶";});
 audio.addEventListener("ended",advanceAfterSongEnded);
 (async()=>{try{db=await openDB();await refresh();audio.volume=.8;await restoreSync();if("serviceWorker"in navigator){
