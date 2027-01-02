@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve } from "node:path";
 import vm from "node:vm";
 
 const root = process.cwd();
@@ -17,7 +17,7 @@ try {
   fail("manifest.json is invalid JSON: " + error.message);
 }
 
-const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (scripts.length !== 1) {
   fail(`Expected one inline application script, found ${scripts.length}`);
 } else {
@@ -29,13 +29,13 @@ if (scripts.length !== 1) {
   }
 }
 
-const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/gi)].map(match => match[1]);
+const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(match => match[1]);
 const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
 if (duplicates.length) fail("duplicate HTML IDs: " + duplicates.join(", "));
 else pass(`HTML IDs are unique (${ids.length} found)`);
 
 const idSet = new Set(ids);
-const refs = [...html.matchAll(/\\bel\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+const refs = [...html.matchAll(/\bel\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missing = [...new Set(refs.filter(id => !idSet.has(id)))];
 if (missing.length) fail("el() references missing HTML IDs: " + missing.join(", "));
 else pass(`all el() references resolve (${new Set(refs).size} unique IDs)`);
@@ -61,7 +61,7 @@ if (existsSync(swPath)) {
   } catch (error) {
     fail("service worker syntax error: " + error.message);
   }
-  const shellMatch = sw.match(/const\\s+APP_SHELL\\s*=\\s*\\[([\\s\\S]*?)\\]/);
+  const shellMatch = sw.match(/const\s+APP_SHELL\s*=\s*\[([\s\S]*?)\]/);
   if (shellMatch) {
     const assets = [...shellMatch[1].matchAll(/["']([^"']+)["']/g)].map(match => match[1]);
     for (const asset of assets) {
