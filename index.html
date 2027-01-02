@@ -1204,10 +1204,21 @@ function registerVYBEMediaActions(){
   syncMediaSessionPosition();
  };
  const handlers={
-  play:async()=>{try{if(audio.paused||audio.ended)await audio.play();}catch(error){console.debug("VYBE system play:",error);}finally{syncVYBEPlaybackUI();}},
+  // Keep the Media Session callbacks synchronous at the WebKit boundary.
+  // Start audio.play() directly inside the remote-command callback so iOS
+  // receives the playback request in the same user-activation task.
+  play:()=>{
+   if(audio.paused||audio.ended){
+    const attempt=audio.play();
+    if(attempt&&typeof attempt.catch==="function")attempt.catch(error=>console.debug("VYBE system play:",error));
+   }
+   syncVYBEPlaybackUI();
+  },
   pause:()=>{audio.pause();syncVYBEPlaybackUI();},
-  nexttrack:async()=>{await requestTrackChange(1);syncVYBEPlaybackUI();},
-  previoustrack:async()=>{await requestTrackChange(-1);syncVYBEPlaybackUI();},
+  // Do not make WebKit's remote-action callback async. Track changes may
+  // perform async work internally, but the command itself is dispatched now.
+  nexttrack:()=>{requestTrackChange(1);},
+  previoustrack:()=>{requestTrackChange(-1);},
   // Keep seekto for timeline scrubbing, but omit seekbackward/seekforward:
   // iOS replaces track-skip buttons with 10-second controls when those exist.
   seekto:seekTo
